@@ -178,7 +178,8 @@ impl SettingsWindow {
             return Painted::default();
         }
         let light = self.light;
-        self.gfx.set_look(poni_core::look::glass(light));
+        // Dynamic Atrio: Atrio's colours and DM Sans, by day or night as Windows is.
+        self.gfx.set_look(poni_core::look::atrio(light));
         let full = RECT { left: 0, top: 0, right: w, bottom: h };
         if capture {
             self.gfx.request_capture(full);

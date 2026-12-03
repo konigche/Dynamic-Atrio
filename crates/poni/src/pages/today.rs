@@ -193,14 +193,15 @@ fn draw_ask(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f32)>, 
     super::card::fill_box(ui, card, r, TILE_RADIUS, palette::SURFACE);
     let inner = r.inset(16.0, 16.0);
     let (title, body) = match ask {
-        Ask::SignIn => ("Tus semanas, aquí mismo", "Tu agenda de Atrio aparecerá aquí: posts programados, tareas, eventos y vuelos."),
+        Ask::SignIn => ("Tu agenda de Atrio", "Muy pronto: tus posts programados, tareas, eventos y vuelos de Atrio aparecerán aquí."),
         Ask::Code => ("Tus semanas, aquí mismo", "Approve the sign-in code in oyenza.app, then your days show here."),
         Ask::NoApps => ("Elige qué muestra Hoy", "Switch on Google Calendar or Gmail in oyenza.app, under Connected apps › Oyenza Studio."),
         Ask::Waiting => ("Cargando tus días…", "From the apps you switched on in oyenza.app."),
         Ask::Failed => ("No se pudieron cargar tus días", "Revisa la conexión y vuelve a intentar."),
     };
     let mut y = inner.y;
-    if matches!(ask, Ask::SignIn | Ask::Code | Ask::NoApps) {
+    // Dynamic Atrio: no Google logos; the agenda will come from Atrio.
+    if matches!(ask, Ask::Code | Ask::NoApps) {
         let mut x = inner.x;
         for m in [Mark::Calendar, Mark::Gmail] {
             if let Some(img) = logo(m) {
@@ -219,7 +220,8 @@ fn draw_ask(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f32)>, 
     ui.c.text(body, Rect::new(inner.x, y, inner.w, body_h + 1.0), &body_st);
     y += body_h + 10.0;
     let button = match ask {
-        Ask::SignIn => Some(("Sign in with Oyenza", None, PillStyle::Primary(palette::ORANGE))),
+        // Dynamic Atrio: nothing to sign in to until Atrio connects (phase 2).
+        Ask::SignIn => None,
         Ask::Code => Some(("Show the sign-in code", None, PillStyle::Primary(palette::ORANGE))),
         Ask::NoApps => Some(("Open oyenza.app", Some(Icon::Open), PillStyle::Primary(palette::ORANGE))),
         Ask::Failed => Some(("Reintentar", None, PillStyle::Utility)),

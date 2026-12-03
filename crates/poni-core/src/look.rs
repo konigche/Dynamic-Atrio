@@ -391,6 +391,15 @@ pub fn diorama(night: bool) -> &'static Look {
 }
 
 /// The Glass look for a light (`true`) or dark backdrop.
+/// Atrio's look by day or by night: Dynamic Atrio's Settings window wears it.
+pub fn atrio(light: bool) -> &'static Look {
+    if light {
+        &ATRIO_DIA
+    } else {
+        &ATRIO_NOCHE
+    }
+}
+
 pub fn glass(light: bool) -> &'static Look {
     if light {
         &GLASS_LIGHT

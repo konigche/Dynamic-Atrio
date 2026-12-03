@@ -114,19 +114,22 @@ pub struct Surfaces {
     group_press: Color,
 }
 
+/// Atrio's surfaces (the web app's tokens in `src/index.css`): by night its
+/// espresso page, card and raised steps; by day linen, the sidebar a shade
+/// deeper, cream cards.
 const DARK: Surfaces = Surfaces {
-    ground: Color::hex(0x1C1C1E),
-    sidebar: Color::hex(0x242426),
-    group: Color::hex(0x2C2C2E),
-    group_hover: Color::hex(0x333336),
-    group_press: Color::hex(0x3A3A3D),
+    ground: Color::hex(0x17100B),
+    sidebar: Color::hex(0x1F1510),
+    group: Color::hex(0x2D2019),
+    group_hover: Color::hex(0x3B2A20),
+    group_press: Color::hex(0x4F3B2E),
 };
 const LIGHT: Surfaces = Surfaces {
-    ground: Color::hex(0xF2F2F7),
-    sidebar: Color::hex(0xE6E6EB),
-    group: Color::hex(0xFFFFFF),
-    group_hover: Color::hex(0xF7F7F9),
-    group_press: Color::hex(0xEDEDF1),
+    ground: Color::hex(0xF6EDE0),
+    sidebar: Color::hex(0xEFE3D3),
+    group: Color::hex(0xFFFAF3),
+    group_hover: Color::hex(0xFBF3E8),
+    group_press: Color::hex(0xF3E7D8),
 };
 
 pub fn surfaces(light: bool) -> Surfaces {
@@ -141,7 +144,7 @@ pub fn surfaces(light: bool) -> Surfaces {
 const RULE: Color = Color::white(0.08);
 const EDGE: Color = Color::white(0.10);
 /// Behind the theme cards' little screens.
-const WALLPAPER: Color = Color::hex(0x3B4A7A);
+const WALLPAPER: Color = Color::hex(0xB08868);
 
 /// The window's sections, in the sidebar's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -236,19 +239,21 @@ impl Section {
     /// The colour of its tile in the sidebar.
     fn tint(self) -> Color {
         match self {
-            Section::General => Color::hex(0x8E8E93),
-            Section::Appearance => Color::hex(0x5E5CE6),
-            Section::Island => palette::BLUE,
-            Section::Music => palette::PINK,
-            Section::Popups => palette::CYAN,
-            Section::Tabs => palette::GREEN,
-            Section::Addons => Color::hex(0x0A84FF),
-            Section::Focus => palette::ORANGE,
-            Section::Prayer => Color::hex(0x30B0A0),
-            Section::Caffeine => Color::hex(0xA2845E),
-            Section::Ai => palette::PURPLE,
-            Section::Oyenza => palette::ORANGE,
-            Section::About => Color::hex(0x8E8E93),
+            // Atrio's warm palette: terracotta, its deep shade, sage, ochre,
+            // plum, teal and the espresso greys.
+            Section::General => Color::hex(0x7A6252),
+            Section::Appearance => Color::hex(0xC2633A),
+            Section::Island => Color::hex(0x8E3F22),
+            Section::Music => Color::hex(0xB5536A),
+            Section::Popups => Color::hex(0x4F8A8B),
+            Section::Tabs => Color::hex(0x6F7D58),
+            Section::Addons => Color::hex(0xB5832A),
+            Section::Focus => Color::hex(0xC2633A),
+            Section::Prayer => Color::hex(0x4F8A8B),
+            Section::Caffeine => Color::hex(0x8F7765),
+            Section::Ai => Color::hex(0x8A5A83),
+            Section::Oyenza => Color::hex(0xC2633A),
+            Section::About => Color::hex(0x7A6252),
         }
     }
 
@@ -1751,7 +1756,7 @@ fn diorama_spot(screen: Rect, px: (u32, u32), scale: f32) -> Rect {
 fn draw_theme_preview(c: &mut Canvas, theme: Theme, screen: Rect) {
     c.clip(screen);
     c.fill_rrect(screen, 7.0, WALLPAPER);
-    c.fill_rrect(Rect::new(screen.x, screen.y + screen.h * 0.55, screen.w, screen.h), 7.0, Color::hex(0x56679C));
+    c.fill_rrect(Rect::new(screen.x, screen.y + screen.h * 0.55, screen.w, screen.h), 7.0, Color::hex(0x6F7D58));
     let cx = screen.center().x;
     let clock = TextStyle::caption().weight(Weight::Semibold).tabular().center();
     match theme {
