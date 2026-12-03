@@ -89,7 +89,7 @@ pub enum MenuCmd {
     OyenzaOpen,
     ToggleOyenzaAmounts,
     RecordScreen,
-    /// "Update to Oyenza Studio 0.2.5…" (`crate::updates`).
+    /// "Actualizar a Dynamic Atrio 0.2.5…" (`crate::updates`).
     Update,
     /// "Check for updates…": read the update file now (`crate::updates`).
     CheckForUpdates,
@@ -109,10 +109,9 @@ fn item(label: &str, cmd: MenuCmd, checked: bool) -> MenuItem {
 }
 
 /// An idle look as the menu names it. In the Oyen theme the eyes are Oyen's own.
-fn idle_label(s: IdleStyle, theme: Theme) -> &'static str {
+fn idle_label(s: IdleStyle, _theme: Theme) -> &'static str {
     match s {
         IdleStyle::Clock => "Reloj",
-        IdleStyle::Eyes if theme == Theme::Oyen => "Ojos",
         IdleStyle::Eyes => "Ojos",
         IdleStyle::Minimal => "Mínima",
         IdleStyle::Hidden => "Oculta hasta pasar el mouse",
@@ -135,7 +134,7 @@ pub fn menu_items(s: &Settings, pinned: bool, hidden: bool, _oyenza: &OyenzaLink
         item("Mantener la isla abierta", MenuCmd::TogglePinned, pinned),
         MenuItem::Sub {
             label: "Tema".into(),
-            items: vec![theme("Clásico", Theme::Classic), theme("Crema", Theme::Oyen), theme("Cristal", Theme::Glass), theme("Píldora", Theme::Pill), theme("Diorama", Theme::Diorama)],
+            items: vec![theme("Clásico", Theme::Classic), theme("Crema", Theme::Oyen), theme("Cristal", Theme::Glass), theme("Píldora", Theme::Pill), theme("Diorama", Theme::Diorama), theme("Atrio día", Theme::AtrioDia), theme("Atrio noche", Theme::AtrioNoche)],
         },
         // The status bar is listed only in Pill, as on the Settings page: the
         // other themes would draw the clock for it (Diorama its picture).
@@ -271,7 +270,7 @@ mod tests {
     use super::*;
 
     fn fullscreen_choices(s: &Settings) -> Vec<(String, MenuCmd, bool)> {
-        let items = menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None);
+        let items = menu_items(s, false, false, &OyenzaLink::Off, false, UpdateLine::None);
         let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Con apps en pantalla completa")) else {
             panic!("no full-screen submenu");
         };
@@ -286,7 +285,7 @@ mod tests {
 
     #[test]
     fn the_menu_says_which_version_this_is() {
-        let items = menu_items(&Settings::default(), false, &OyenzaLink::Off, false, UpdateLine::None);
+        let items = menu_items(&Settings::default(), false, false, &OyenzaLink::Off, false, UpdateLine::None);
         let labels: Vec<(String, MenuCmd)> = items
             .into_iter()
             .filter_map(|i| match i {
@@ -296,7 +295,7 @@ mod tests {
             .collect();
         let at = |cmd: MenuCmd| labels.iter().position(|l| l.1 == cmd);
         let about = at(MenuCmd::About).expect("no About line");
-        assert!(labels[about].0.starts_with(&format!("About Oyenza Studio {}", env!("CARGO_PKG_VERSION"))), "{}", labels[about].0);
+        assert!(labels[about].0.starts_with(&format!("Acerca de Dynamic Atrio {}", env!("CARGO_PKG_VERSION"))), "{}", labels[about].0);
         // Right above Quit, with the lyrics credit kept above it.
         assert_eq!(at(MenuCmd::Quit), Some(about + 1));
         assert_eq!(at(MenuCmd::LyricsCredit), Some(about - 1));
@@ -305,11 +304,11 @@ mod tests {
     #[test]
     fn a_new_version_comes_first_until_it_is_installed() {
         let s = Settings::default();
-        let first = |update: UpdateLine| match menu_items(&s, false, &OyenzaLink::Off, true, update).into_iter().next() {
+        let first = |update: UpdateLine| match menu_items(&s, false, false, &OyenzaLink::Off, true, update).into_iter().next() {
             Some(MenuItem::Item { label, cmd, .. }) => Some((label, cmd)),
             _ => None,
         };
-        assert_eq!(first(UpdateLine::Offer("0.2.5".into())), Some(("Update to Oyenza Studio 0.2.5…".to_string(), MenuCmd::Update)));
+        assert_eq!(first(UpdateLine::Offer("0.2.5".into())), Some(("Actualizar a Dynamic Atrio 0.2.5…".to_string(), MenuCmd::Update)));
         assert_eq!(first(UpdateLine::None).map(|(_, cmd)| cmd), Some(MenuCmd::RecordScreen));
         assert_eq!(first(UpdateLine::Check).map(|(_, cmd)| cmd), Some(MenuCmd::RecordScreen));
     }
@@ -317,7 +316,7 @@ mod tests {
     #[test]
     fn check_for_updates_sits_under_the_version_line() {
         let cmds = |update: UpdateLine| -> Vec<MenuCmd> {
-            menu_items(&Settings::default(), false, &OyenzaLink::Off, false, update)
+            menu_items(&Settings::default(), false, false, &OyenzaLink::Off, false, update)
                 .into_iter()
                 .filter_map(|i| match i {
                     MenuItem::Item { cmd, .. } => Some(cmd),
@@ -336,7 +335,7 @@ mod tests {
     #[test]
     fn the_way_back_to_the_centre_shows_once_the_island_moved() {
         let cmds = |s: &Settings| -> Vec<MenuCmd> {
-            menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None)
+            menu_items(s, false, false, &OyenzaLink::Off, false, UpdateLine::None)
                 .into_iter()
                 .filter_map(|i| match i {
                     MenuItem::Item { cmd, .. } => Some(cmd),
@@ -352,29 +351,29 @@ mod tests {
 
     #[test]
     fn system_history_is_in_the_menu_only_while_system_is_on() {
-        let has = |s: &Settings| menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None).iter().position(|i| matches!(i, MenuItem::Item { cmd: MenuCmd::ToggleSystemHistory, .. }));
+        let has = |s: &Settings| menu_items(s, false, false, &OyenzaLink::Off, false, UpdateLine::None).iter().position(|i| matches!(i, MenuItem::Item { cmd: MenuCmd::ToggleSystemHistory, .. }));
         let mut s = Settings::default();
         assert_eq!(has(&s), None, "System is off by default");
         s.set_addon(poni_core::addons::SYSTEM.id, true);
         let at = has(&s).expect("no System history item");
         // Right above Sounds, where it always was.
-        let items = menu_items(&s, false, &OyenzaLink::Off, false, UpdateLine::None);
+        let items = menu_items(&s, false, false, &OyenzaLink::Off, false, UpdateLine::None);
         assert!(matches!(&items[at + 1], MenuItem::Item { cmd: MenuCmd::ToggleSounds, .. }));
     }
 
     #[test]
     fn record_this_screen_shows_only_with_the_recorder() {
         let s = Settings::default();
-        let first = |recorder: bool| match menu_items(&s, false, &OyenzaLink::Off, recorder, UpdateLine::None).into_iter().next() {
+        let first = |recorder: bool| match menu_items(&s, false, false, &OyenzaLink::Off, recorder, UpdateLine::None).into_iter().next() {
             Some(MenuItem::Item { label, cmd, .. }) => Some((label, cmd)),
             _ => None,
         };
-        assert_eq!(first(true), Some(("Record this screen".to_string(), MenuCmd::RecordScreen)));
+        assert_eq!(first(true), Some(("Grabar esta pantalla".to_string(), MenuCmd::RecordScreen)));
         assert_ne!(first(false).map(|(_, cmd)| cmd), Some(MenuCmd::RecordScreen));
     }
 
     fn idle_choices(s: &Settings) -> Vec<(String, bool)> {
-        let items = menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None);
+        let items = menu_items(s, false, false, &OyenzaLink::Off, false, UpdateLine::None);
         let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "En reposo")) else {
             panic!("no idle look submenu");
         };
@@ -391,8 +390,8 @@ mod tests {
     fn status_bar_is_listed_only_in_the_pill_theme() {
         let pill = Settings { theme: Theme::Pill, idle_style: IdleStyle::Status, ..Settings::default() };
         let labels: Vec<String> = idle_choices(&pill).into_iter().map(|c| c.0).collect();
-        assert_eq!(labels, ["Reloj", "Ojos", "Mínima", "Hidden until hover", "Status bar"]);
-        assert_eq!(idle_choices(&pill).last(), Some(&("Status bar".to_string(), true)));
+        assert_eq!(labels, ["Reloj", "Ojos", "Mínima", "Oculta hasta pasar el mouse", "Barra de estado"]);
+        assert_eq!(idle_choices(&pill).last(), Some(&("Barra de estado".to_string(), true)));
         // Another theme draws the clock for the status bar: Clock is checked,
         // and Status comes back with Pill.
         for theme in [Theme::Classic, Theme::Oyen, Theme::Glass, Theme::Diorama] {
@@ -401,13 +400,13 @@ mod tests {
             assert_eq!(choices.len(), if theme == Theme::Diorama { 3 } else { 4 }, "{theme:?}");
             assert_eq!(choices[0], ("Reloj".to_string(), true), "{theme:?}");
             assert!(choices.iter().skip(1).all(|c| !c.1), "{theme:?}");
-            assert!(choices.iter().all(|c| c.0 != "Status bar"), "{theme:?}");
+            assert!(choices.iter().all(|c| c.0 != "Barra de estado"), "{theme:?}");
         }
         // Diorama's looks by name: its picture with the time, the picture
         // alone, and nothing until the pointer comes. It has no eyes: a
         // setting left on Eyes shows the picture alone, so Minimal is checked.
         let diorama = Settings { theme: Theme::Diorama, idle_style: IdleStyle::Minimal, ..Settings::default() };
-        let looks = [("Reloj".to_string(), false), ("Mínima".to_string(), true), ("Hidden until hover".to_string(), false)];
+        let looks = [("Reloj".to_string(), false), ("Mínima".to_string(), true), ("Oculta hasta pasar el mouse".to_string(), false)];
         assert_eq!(idle_choices(&diorama), looks);
         assert_eq!(idle_choices(&Settings { idle_style: IdleStyle::Eyes, ..diorama }), looks);
     }
@@ -422,11 +421,13 @@ mod tests {
             Theme::Glass => 2,
             Theme::Pill => 3,
             Theme::Diorama => 4,
+            Theme::AtrioDia => 5,
+            Theme::AtrioNoche => 6,
         }
     }
 
     fn theme_choices(s: &Settings) -> Vec<(String, MenuCmd, bool)> {
-        let items = menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None);
+        let items = menu_items(s, false, false, &OyenzaLink::Off, false, UpdateLine::None);
         let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Tema")) else {
             panic!("no theme submenu");
         };
@@ -441,7 +442,7 @@ mod tests {
 
     #[test]
     fn the_theme_submenu_has_every_theme_and_checks_the_one_in_use() {
-        let names = ["Clásico", "Crema", "Cristal", "Píldora", "Diorama"];
+        let names = ["Clásico", "Crema", "Cristal", "Píldora", "Diorama", "Atrio día", "Atrio noche"];
         let choices = theme_choices(&Settings::default());
         assert_eq!(choices.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), names);
         for (i, (label, cmd, _)) in choices.iter().enumerate() {
@@ -456,7 +457,7 @@ mod tests {
     #[test]
     fn start_with_windows_follows_the_full_screen_submenu() {
         // Over maximized windows (Step aside) is gone: nothing sits between them.
-        let items = menu_items(&Settings::default(), false, &OyenzaLink::Off, false, UpdateLine::None);
+        let items = menu_items(&Settings::default(), false, false, &OyenzaLink::Off, false, UpdateLine::None);
         let fs = items.iter().position(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Con apps en pantalla completa")).expect("full-screen submenu");
         assert!(matches!(items.get(fs + 1), Some(MenuItem::Item { cmd: MenuCmd::ToggleAutostart, .. })));
     }

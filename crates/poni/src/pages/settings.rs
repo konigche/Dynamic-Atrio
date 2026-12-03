@@ -25,7 +25,7 @@ use crate::icons::Icon;
 use crate::pages::PageKind;
 use crate::pill::status;
 use crate::state::{AppState, OyenzaLink, Said};
-use crate::ui::{wid, wid_n, PillStyle, Ui, PILL_GAP, PILL_REGULAR, PILL_SMALL};
+use crate::ui::{wid, wid_n, PillStyle, Ui, PILL_GAP, PILL_SMALL};
 use crate::version::VERSION;
 use poni_core::geom::{palette, Color, Point, Rect};
 use poni_core::oyenza;
@@ -86,7 +86,15 @@ const CHIP_ICON_GAP: f32 = 5.0;
 const CHIP_GAP: f32 = 6.0;
 
 // Glass: on Windows from a copy of the screen, on a Mac macOS's own glass.
-const THEMES: [(Theme, &str); 5] = [(Theme::Classic, "Clásico"), (Theme::Oyen, "Crema"), (Theme::Glass, "Cristal"), (Theme::Pill, "Píldora"), (Theme::Diorama, "Diorama")];
+const THEMES: [(Theme, &str); 7] = [
+    (Theme::Classic, "Clásico"),
+    (Theme::Oyen, "Crema"),
+    (Theme::Glass, "Cristal"),
+    (Theme::Pill, "Píldora"),
+    (Theme::Diorama, "Diorama"),
+    (Theme::AtrioDia, "Atrio día"),
+    (Theme::AtrioNoche, "Atrio noche"),
+];
 
 /// An idle look's name in the picker (`eyes` is Oyen in his theme).
 fn idle_name(s: IdleStyle, eyes: &'static str) -> &'static str {
@@ -102,7 +110,7 @@ fn idle_name(s: IdleStyle, eyes: &'static str) -> &'static str {
 /// The idle looks `theme` offers, as the picker names them.
 fn idle_names(theme: Theme) -> Vec<&'static str> {
     // In the Oyen theme the eyes are Oyen's own (as in the tray menu).
-    let eyes = if theme == Theme::Oyen { "Crema" } else { "Ojos" };
+    let eyes = "Ojos";
     status::looks(theme).iter().map(|s| idle_name(*s, eyes)).collect()
 }
 
@@ -183,7 +191,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let theme_pad = pad_to_fit(ui, &theme_names, col_w);
     let side_by_side = theme_pad >= SEG_PAD_MIN && pad_to_fit(ui, &look_names, col_w) >= SEG_PAD_MIN;
     let (theme_pick, look_pick) = if side_by_side {
-        ui.c.text("THEME", Rect::new(cols[0], area.y + LABELS_Y, col_w, 14.0), &label_st);
+        ui.c.text("TEMA", Rect::new(cols[0], area.y + LABELS_Y, col_w, 14.0), &label_st);
         ui.c.text("EN REPOSO", Rect::new(cols[1], area.y + LABELS_Y, col_w, 14.0), &label_st);
         let y = area.y + PICKERS_Y;
         let look_pad = pad_to_fit(ui, &look_names, col_w);
@@ -194,7 +202,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     } else {
         // A row each, the labels in a column of their own and both pickers
         // starting after it.
-        let labels = ["THEME", "EN REPOSO"];
+        let labels = ["TEMA", "EN REPOSO"];
         let label_w = labels.iter().map(|l| ui.c.measure(l, &label_st, 300.0).0.ceil()).fold(0.0f32, f32::max);
         let x = area.x + label_w + STACK_GAP;
         let pick = |ui: &mut Ui, i: usize, id: &str, names: &[&str], sel: usize| {
@@ -731,12 +739,14 @@ mod tests {
             Theme::Glass => 2,
             Theme::Pill => 3,
             Theme::Diorama => 4,
+            Theme::AtrioDia => 5,
+            Theme::AtrioNoche => 6,
         }
     }
 
     #[test]
     fn the_theme_picker_has_every_theme_by_its_name() {
-        assert_eq!(THEMES.map(|t| t.1), ["Clásico", "Crema", "Cristal", "Píldora", "Diorama"]);
+        assert_eq!(THEMES.map(|t| t.1), ["Clásico", "Crema", "Cristal", "Píldora", "Diorama", "Atrio día", "Atrio noche"]);
         for (i, (theme, name)) in THEMES.iter().enumerate() {
             assert_eq!(place(*theme), i, "{name}");
         }
@@ -750,7 +760,7 @@ mod tests {
         // Diorama rests as its picture, with the time or alone: no eyes.
         assert_eq!(idle_names(Theme::Diorama), ["Reloj", "Mínima", "Oculta"]);
         // In his theme the eyes are Oyen's own, and the status bar is Pill's.
-        assert_eq!(idle_names(Theme::Oyen), ["Reloj", "Crema", "Mínima", "Oculta"]);
+        assert_eq!(idle_names(Theme::Oyen), ["Reloj", "Ojos", "Mínima", "Oculta"]);
         assert_eq!(idle_names(Theme::Pill), ["Reloj", "Ojos", "Mínima", "Oculta", "Estado"]);
         // A name for every look a theme offers, one choice each.
         for (theme, _) in THEMES {

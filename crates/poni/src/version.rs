@@ -46,7 +46,7 @@ mod tests {
     fn the_about_line_says_which_build_this_is() {
         assert_eq!(label("0.2.3", "release", "c7d77c8", "25 Oct 2026"), "Acerca de Dynamic Atrio 0.2.3 (25 Oct 2026)");
         assert_eq!(label("0.2.3", "test", "c7d77c8", "25 Oct 2026"), "Acerca de Dynamic Atrio 0.2.3 (prueba c7d77c8, 25 Oct 2026)");
-        assert_eq!(label("0.2.3", "local", "", ""), "Acerca de Dynamic Atrio 0.2.3 (local build)");
+        assert_eq!(label("0.2.3", "local", "", ""), "Acerca de Dynamic Atrio 0.2.3 (compilación local)");
         assert!(about_label().starts_with(&format!("Acerca de Dynamic Atrio {VERSION}")));
     }
 

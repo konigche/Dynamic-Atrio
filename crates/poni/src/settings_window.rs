@@ -391,12 +391,14 @@ const FULLSCREEN: [(bool, &str); 2] = [(true, "Ocultar"), (false, "Quedarse enci
 const SOUNDS: [(PrayerSound, &str); 3] = [(PrayerSound::Adzan, "Adzan"), (PrayerSound::Tone, "Tone"), (PrayerSound::Silent, "Silent")];
 /// Whose times and Hijri dates (the Prayer page's place picker has the same).
 const FOLLOWS: [(PrayerFollow, &str); 2] = [(PrayerFollow::Kemenag, "Kemenag"), (PrayerFollow::Muhammadiyah, "Muhammadiyah (KHGT)")];
-const THEMES: [(Theme, &str, &str); 5] = [
+const THEMES: [(Theme, &str, &str); 7] = [
     (Theme::Classic, "Clásico", "Una isla negra en el borde superior"),
     (Theme::Oyen, "Crema", "Papel crema y tinta café"),
     (Theme::Glass, "Cristal", "Cristal esmerilado sobre tu pantalla"),
     (Theme::Pill, "Píldora", "Flota justo debajo del borde"),
     (Theme::Diorama, "Diorama", "Un pequeño lugar que sigue tu día"),
+    (Theme::AtrioDia, "Atrio día", "Lino, café y terracota"),
+    (Theme::AtrioNoche, "Atrio noche", "Café oscuro y crema"),
 ];
 /// Start with Windows, or at login on a Mac (its menu bar says so).
 const AUTOSTART: (&str, &str) = if cfg!(target_os = "macos") {
@@ -426,10 +428,9 @@ fn nearest(list: &[(u32, &str)], ms: u32) -> Option<usize> {
     list.iter().enumerate().min_by_key(|(_, (v, _))| v.abs_diff(ms)).map(|(i, _)| i)
 }
 
-fn idle_name(s: IdleStyle, theme: Theme) -> &'static str {
+fn idle_name(s: IdleStyle, _theme: Theme) -> &'static str {
     match s {
         IdleStyle::Clock => "Reloj",
-        IdleStyle::Eyes if theme == Theme::Oyen => "Crema",
         IdleStyle::Eyes => "Ojos",
         IdleStyle::Minimal => "Mínima",
         IdleStyle::Hidden => "Oculta",
@@ -2070,7 +2071,7 @@ mod tests {
         st.settings.theme = Theme::Pill;
         assert!(looks(&st).contains(&"Estado"));
         st.settings.theme = Theme::Oyen;
-        assert!(looks(&st).contains(&"Crema"));
+        assert!(looks(&st).contains(&"Ojos"));
         // Diorama rests as its picture: with the time, alone, or hidden. It
         // draws its clock for a status bar picked in Pill, and the picture
         // alone for eyes picked elsewhere.
@@ -2100,12 +2101,14 @@ mod tests {
             Theme::Glass => 2,
             Theme::Pill => 3,
             Theme::Diorama => 4,
+            Theme::AtrioDia => 5,
+            Theme::AtrioNoche => 6,
         }
     }
 
     #[test]
     fn every_theme_has_a_card_in_the_pickers_order() {
-        assert_eq!(THEMES.map(|t| t.1), ["Clásico", "Crema", "Cristal", "Píldora", "Diorama"]);
+        assert_eq!(THEMES.map(|t| t.1), ["Clásico", "Crema", "Cristal", "Píldora", "Diorama", "Atrio día", "Atrio noche"]);
         for (i, (theme, name, line)) in THEMES.iter().enumerate() {
             assert_eq!(place(*theme), i, "{name}");
             assert!(!line.is_empty(), "{name} says what it is");
@@ -2117,10 +2120,11 @@ mod tests {
         // The content column: the card less the sidebar and the padding.
         let r = Rect::new(SIDEBAR_W + PAD, CONTENT_Y, CARD_W - SIDEBAR_W - 2.0 * PAD, block_h(&state(), &Block::Themes));
         let cards: Vec<Rect> = (0..THEMES.len()).map(|i| theme_card(r, i)).collect();
-        // Five themes: three, then two, the same size.
+        // Seven themes: three, three, then one, the same size.
         assert_eq!(cards.iter().filter(|c| c.y == cards[0].y).count(), 3);
-        assert_eq!(cards.iter().filter(|c| c.y == cards[3].y).count(), 2);
-        assert_eq!(r.h, GROUP_TITLE_H + 2.0 * THEME_CARD_H + THEME_GAP);
+        assert_eq!(cards.iter().filter(|c| c.y == cards[3].y).count(), 3);
+        assert_eq!(cards.iter().filter(|c| c.y == cards[6].y).count(), 1);
+        assert_eq!(r.h, GROUP_TITLE_H + 3.0 * THEME_CARD_H + 2.0 * THEME_GAP);
         for (i, c) in cards.iter().enumerate() {
             assert_eq!((c.w, c.h), (180.0, THEME_CARD_H), "card {i}");
             assert!(c.x >= r.x && c.right() <= r.right() && c.y >= r.y + GROUP_TITLE_H && c.bottom() <= r.bottom(), "card {i} leaves the block: {c:?}");
@@ -2139,16 +2143,17 @@ mod tests {
     }
 
     #[test]
-    fn appearance_fits_the_window_at_its_full_height_without_scrolling() {
+    fn appearance_scrolls_at_most_one_row_of_theme_cards() {
         let mut st = state();
         // In every theme: Pill's fifth idle look is one more choice in its
-        // row, not one more row.
+        // row, not one more row. Atrio's two themes add a third row of
+        // cards, so at full height the section scrolls by about that row.
         for (theme, _, _) in THEMES {
             st.settings.theme = theme;
             let content: f32 = blocks(Section::Appearance, &st).iter().map(|b| block_h(&st, b) + GROUP_GAP).sum();
             // What the card shows under its title, less the room the scroll
-            // keeps under the last block.
-            assert!(content + 16.0 <= CARD_H - CONTENT_Y - 1.0, "{theme:?}: {content}");
+            // keeps under the last block, plus one row of cards.
+            assert!(content + 16.0 <= CARD_H - CONTENT_Y - 1.0 + THEME_CARD_H + THEME_GAP, "{theme:?}: {content}");
         }
     }
 
