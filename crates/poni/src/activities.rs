@@ -879,18 +879,18 @@ fn draw_hud(ui: &mut Ui, st: &mut AppState, body: Rect) {
                 };
                 ui.c.fill_rrect(Rect::new(bar.x, bar.y, (bar.w * shown).max(6.0), bar.h), 3.0, level);
             }
-            let pct = if muted { "Muted".to_string() } else { format!("{}%", (level * 100.0).round() as i32) };
+            let pct = if muted { "Silenciado".to_string() } else { format!("{}%", (level * 100.0).round() as i32) };
             ui.c.text(&pct, Rect::new(body.right() - HUD_PAD - 48.0, body.y, 48.0, body.h), &label_st.tabular().right());
         }
         HudKind::Charging { percent, plugged } => {
-            let (icon, color, label) = if plugged { (Icon::Bolt, palette::GREEN, "Charging") } else { (Icon::Battery, palette::TEXT, "On battery") };
+            let (icon, color, label) = if plugged { (Icon::Bolt, palette::GREEN, "Cargando") } else { (Icon::Battery, palette::TEXT, "Con batería") };
             ui.c.icon(icon, icon_r, color);
             ui.c.text(label, Rect::new(body.x + 46.0, body.y, 140.0, body.h), &label_st);
             battery_badge(ui, body.right() - HUD_PAD, cy, percent, color);
         }
         HudKind::LowBattery { percent } => {
             ui.c.icon(Icon::Battery, icon_r, palette::RED);
-            ui.c.text("Low battery", Rect::new(body.x + 46.0, body.y, 140.0, body.h), &label_st);
+            ui.c.text("Batería baja", Rect::new(body.x + 46.0, body.y, 140.0, body.h), &label_st);
             battery_badge(ui, body.right() - HUD_PAD, cy, percent, palette::RED);
         }
         HudKind::Bluetooth { name, connected, battery, audio } => {
@@ -906,7 +906,7 @@ fn draw_hud(ui: &mut Ui, st: &mut AppState, body: Rect) {
             let tw = text_right - text_x;
             ui.c.text(&name, Rect::new(text_x, cy - 17.0, tw, 18.0), &label_st);
             ui.c.text(
-                if connected { "Connected" } else { "Disconnected" },
+                if connected { "Conectado" } else { "Desconectado" },
                 Rect::new(text_x, cy + 1.0, tw, 16.0),
                 &TextStyle::footnote().color(palette::TEXT_DIM),
             );
@@ -989,13 +989,13 @@ fn draw_notice(ui: &mut Ui, st: &mut AppState, body: Rect) {
 pub(crate) fn inline_look(st: &AppState, n: &Notice, a: InlineAction) -> (&'static str, Option<Icon>, Color) {
     match a {
         // Orange for focus; a break starts in its own green.
-        InlineAction::StartFocus => ("Start", Some(Icon::Play), phase_color(st.pomodoro.phase)),
-        InlineAction::ShowAmount => ("Show", Some(Icon::Eye), n.color),
-        InlineAction::StopAdzan => ("Stop", Some(Icon::Stop), n.color),
-        InlineAction::WhatsNew => ("What's new", Some(Icon::Open), n.color),
+        InlineAction::StartFocus => ("Iniciar", Some(Icon::Play), phase_color(st.pomodoro.phase)),
+        InlineAction::ShowAmount => ("Mostrar", Some(Icon::Eye), n.color),
+        InlineAction::StopAdzan => ("Detener", Some(Icon::Stop), n.color),
+        InlineAction::WhatsNew => ("Novedades", Some(Icon::Open), n.color),
         // Another app's notification: open that app.
-        InlineAction::Open => ("Open", Some(Icon::Open), n.color),
-        InlineAction::Hide => ("Hide", None, palette::TEXT_DIM),
+        InlineAction::Open => ("Abrir", Some(Icon::Open), n.color),
+        InlineAction::Hide => ("Ocultar", None, palette::TEXT_DIM),
     }
 }
 
@@ -1129,6 +1129,7 @@ mod tests {
 
     #[test]
     fn ok_on_the_prayer_countdown_gives_the_island_back_until_that_prayer() {
+        crate::state::with_upstream_features();
         use poni_core::prayer::Prayer;
         let (mut st, times) = before_ashar(8 * 60);
         // The countdown comes before the song...
@@ -1148,6 +1149,7 @@ mod tests {
 
     #[test]
     fn ok_with_no_countdown_running_puts_nothing_away() {
+        crate::state::with_upstream_features();
         let (mut st, _) = before_ashar(30 * 60);
         assert_eq!(prayer_countdown(&st), None);
         assert_eq!(st.prayer_countdown_ok(), None);
@@ -1160,7 +1162,7 @@ mod tests {
     #[test]
     fn a_notice_that_stays_waits_under_a_volume_change_and_a_games_readout() {
         let mut st = AppState::new(Settings::default(), Store::default());
-        st.notify(Icon::Download, palette::GREEN, "Update available", "", f64::INFINITY, None);
+        st.notify(Icon::Download, palette::GREEN, "Actualización disponible", "", f64::INFINITY, None);
         assert!(st.notice.as_ref().is_some_and(|n| n.stays()));
         assert_eq!(collapsed_mode(&st), Mode::Notice);
         st.hud = Some(crate::state::Hud { kind: HudKind::Volume { level: 0.5, muted: false }, until: st.now + 2.0 });
@@ -1171,7 +1173,7 @@ mod tests {
         st.game.active = false;
         assert_eq!(collapsed_mode(&st), Mode::Notice, "and back once they're gone");
         // A notice with a time limit still shows over both.
-        st.notify(Icon::Download, palette::GREEN, "Saved", "", 5.0, None);
+        st.notify(Icon::Download, palette::GREEN, "Guardado", "", 5.0, None);
         st.hud = Some(crate::state::Hud { kind: HudKind::Volume { level: 0.5, muted: false }, until: st.now + 2.0 });
         st.game.active = true;
         assert_eq!(collapsed_mode(&st), Mode::Notice);
@@ -1179,10 +1181,11 @@ mod tests {
 
     #[test]
     fn a_notice_that_stays_waits_under_a_recording() {
+        crate::state::with_upstream_features();
         let mut st = AppState::new(Settings::default(), Store::default());
         st.recorder = true;
         st.store.recorder_island = true;
-        st.notify(Icon::Download, palette::GREEN, "Update available", "", f64::INFINITY, None);
+        st.notify(Icon::Download, palette::GREEN, "Actualización disponible", "", f64::INFINITY, None);
         st.rec.phase = Some(poni_core::recorder::Phase::Recording);
         assert_eq!(collapsed_mode(&st), Mode::Activity(Activity::Recording), "Stop stays one click away");
         st.rec.phase = Some(poni_core::recorder::Phase::Paused);
@@ -1191,7 +1194,7 @@ mod tests {
         assert_eq!(collapsed_mode(&st), Mode::Notice, "and back once the recording ends");
         // A notice with a time limit still shows over it.
         st.rec.phase = Some(poni_core::recorder::Phase::Recording);
-        st.notify(Icon::Download, palette::GREEN, "Saved", "", 5.0, None);
+        st.notify(Icon::Download, palette::GREEN, "Guardado", "", 5.0, None);
         assert_eq!(collapsed_mode(&st), Mode::Notice);
     }
 
@@ -1247,6 +1250,7 @@ mod tests {
 
     #[test]
     fn downloads_show_while_nothing_else_is_live() {
+        crate::state::with_upstream_features();
         let mut st = with_downloads(AppState::new(Settings::default(), Store::default()), 1);
         assert_eq!(current_activity(&st), Some(Activity::Download));
         // Music and the timer keep the island while downloads run.

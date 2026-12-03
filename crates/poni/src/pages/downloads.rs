@@ -52,7 +52,7 @@ const FADE: f32 = 14.0;
 /// Press-and-move distance (DIPs) that drags a finished file out (the Shelf's).
 const DRAG_START: f32 = 6.0;
 /// Where Show in folder shows the file.
-const REVEAL: &str = if cfg!(target_os = "macos") { "Show in Finder" } else { "Show in folder" };
+const REVEAL: &str = if cfg!(target_os = "macos") { "Show in Finder" } else { "Mostrar en carpeta" };
 
 /// What the page keeps between frames.
 #[derive(Clone, Debug, Default)]
@@ -113,7 +113,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         let s = &mut st.ui.downloads;
         s.scroll = 0.0;
         s.shown_scroll = 0.0;
-        super::empty_state(ui, list_r, Icon::Download, "Paste a link to save its video or sound.", "yt-dlp does the work; files go to your Downloads folder.");
+        super::empty_state(ui, list_r, Icon::Download, "Pega un enlace para guardar su video o sonido.", "yt-dlp hace el trabajo; los archivos van a tu carpeta Descargas.");
     } else {
         list(ui, st, list_r);
     }
@@ -126,27 +126,27 @@ fn link_row(ui: &mut Ui, st: &mut AppState, r: Rect) {
     let y = r.center().y - PILL_SMALL / 2.0;
     let modes = ["Video", "Sound"];
     // From the right: Download, the mode, Paste; the field takes the rest.
-    let go_w = ui.pill_width("Download", true, true);
+    let go_w = ui.pill_width("Descargar", true, true);
     let go = Rect::new(r.right() - go_w, y, go_w, PILL_SMALL);
     let mode_x = go.x - PILL_GAP - super::settings::picker_width(ui, &modes);
-    let paste_w = ui.pill_width("Paste", true, true);
+    let paste_w = ui.pill_width("Pegar", true, true);
     let paste = Rect::new(mode_x - PILL_GAP - paste_w, y, paste_w, PILL_SMALL);
     let field = Rect::new(r.x, r.y, (paste.x - PILL_GAP - r.x).max(0.0), r.h);
 
     let s = &mut st.ui.downloads;
-    let typed = ui.text_input_row(wid("downloads.link"), field, &mut s.link, "Paste a link", LINK_MAX, accent, Some(Icon::Plus));
+    let typed = ui.text_input_row(wid("downloads.link"), field, &mut s.link, "Pega un enlace", LINK_MAX, accent, Some(Icon::Plus));
     let sel = if s.mode == Mode::Audio { 1 } else { 0 };
     if let Some(i) = super::settings::picker(ui, "downloads.mode", mode_x, r.center().y - PICKER_H / 2.0, PICKER_H, &modes, sel) {
         s.mode = if i == 1 { Mode::Audio } else { Mode::Video };
     }
     let url = downloads::link_in(&s.link);
     let go_clicked = if url.is_some() {
-        ui.pill(wid("downloads.go"), go, "Download", Some(Icon::Download), PillStyle::Primary(accent)).clicked
+        ui.pill(wid("downloads.go"), go, "Descargar", Some(Icon::Download), PillStyle::Primary(accent)).clicked
     } else {
-        disabled_pill(ui, go, "Download", Icon::Download);
+        disabled_pill(ui, go, "Descargar", Icon::Download);
         false
     };
-    if ui.pill(wid("downloads.paste"), paste, "Paste", Some(Icon::Clipboard), PillStyle::Utility).clicked {
+    if ui.pill(wid("downloads.paste"), paste, "Pegar", Some(Icon::Clipboard), PillStyle::Utility).clicked {
         st.cmd(Command::Download(DownloadCmd::PasteLink));
     }
     // The new row comes in at the top of the list. The app empties the field
@@ -207,8 +207,8 @@ fn list(ui: &mut Ui, st: &mut AppState, r: Rect) {
     ui.c.unclip();
 
     if finished {
-        let w = ui.pill_width("Clear finished", false, true);
-        if ui.pill(wid("downloads.clear"), Rect::new(foot.right() - w, foot.y, w, PILL_SMALL), "Clear finished", None, PillStyle::Utility).clicked {
+        let w = ui.pill_width("Borrar terminadas", false, true);
+        if ui.pill(wid("downloads.clear"), Rect::new(foot.right() - w, foot.y, w, PILL_SMALL), "Borrar terminadas", None, PillStyle::Utility).clicked {
             cmds.push(Command::Download(DownloadCmd::ClearDone));
         }
     }
@@ -232,9 +232,9 @@ enum RowAct {
 impl RowAct {
     fn label(self) -> &'static str {
         match self {
-            RowAct::Stop => "Stop",
-            RowAct::Cancel => "Cancel",
-            RowAct::Open => "Open",
+            RowAct::Stop => "Detener",
+            RowAct::Cancel => "Cancelar",
+            RowAct::Open => "Abrir",
             RowAct::Reveal => REVEAL,
             RowAct::Remove => "",
         }
@@ -393,7 +393,7 @@ mod tests {
     fn each_row_offers_what_its_download_can_do() {
         // Waiting its turn: Cancel, the same command, which takes it off the list.
         assert_eq!(row_acts(&State::Queued), [RowAct::Cancel]);
-        assert_eq!(RowAct::Cancel.label(), "Cancel");
+        assert_eq!(RowAct::Cancel.label(), "Cancelar");
         let downloading = State::Downloading { done: 1, total: None, speed: None, eta_s: None };
         for running in [State::Starting, State::Solving, downloading, State::Finishing(Stage::Merging)] {
             assert_eq!(row_acts(&running), [RowAct::Stop], "{running:?}");

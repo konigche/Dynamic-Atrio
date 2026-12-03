@@ -1,3 +1,16 @@
+# Dynamic Atrio: read this first
+
+This repository is **Dynamic Atrio**, Rafael's fork of Oyenza Studio (MIT) for Atrio (konigche/Social-manage). The rules below this section are upstream's; where they clash, this section wins.
+
+- **Keep it light** (below) still applies in full. The animations and the optimisation are why this fork exists: don't change motion, springs or frame pacing.
+- Names: the app people see is "Dynamic Atrio". Its own Windows names are `DynamicAtrio` (data folders, mutex `Local\DynamicAtrio.Island`, window classes, Run value, startup task), so it can run next to Oyenza Studio. The crates, `poni.exe` and `PONI_*` variables keep upstream's names to keep merges from upstream easy.
+- Never use the Oyenza Studio name, logo or the Oyen character (not MIT). `oyen::on` is always false; `oyen::app_icon` draws Atrio's mark.
+- UI text is Spanish (Mexico), short and plain, no emojis.
+- Updates are off (`UPDATES_ON` in app.rs) until Atrio serves the feed; never point them back at studio.oyenza.com.
+- Removed features stay in the code but are never offered (`addons::offered`, the `*_on()` checks in state.rs); delete them in a cleanup PR, not mixed with features.
+- Anything that needs a server goes through Atrio (atrio.rastudio.com.mx), never Oyenza's servers.
+- The website, store, Mac and metrics workflows and "Every release updates the website" don't apply here.
+
 # Notes for coding agents
 
 Codex, Claude Code, Kimi or any other agent working in this repo: read this before you change the app, cut a release or change the website.

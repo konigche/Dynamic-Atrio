@@ -171,9 +171,9 @@ fn draw_code(ui: &mut Ui, st: &mut AppState, area: Rect, code: &str, url: &str, 
     if ui.pill(wid("oyenza.open-connect"), open, "Open oyenza.app", Some(Icon::Open), PillStyle::Primary(ACCENT)).clicked {
         st.cmd(Command::OpenUrl(url.to_string()));
     }
-    let cancel_w = ui.pill_width("Cancel", false, true);
+    let cancel_w = ui.pill_width("Cancelar", false, true);
     let cancel = Rect::new(open.right() + PILL_GAP, y, cancel_w, PILL_SMALL);
-    if ui.pill(wid("oyenza.cancel"), cancel, "Cancel", None, PillStyle::Utility).clicked {
+    if ui.pill(wid("oyenza.cancel"), cancel, "Cancelar", None, PillStyle::Utility).clicked {
         st.cmd(Command::Oyenza(OyenzaCmd::Cancel));
     }
     let left = format!("Code works for {}", oyenza::code_time_left(until - st.now));
@@ -439,15 +439,15 @@ fn undo_held(ui: &Ui) -> bool {
 
 fn draw_saved(ui: &mut Ui, st: &mut AppState, row: Rect, saved: &[oyenza::Saved]) {
     mark(ui, row, Icon::Check, palette::GREEN, true);
-    let w = ui.pill_width("Undo", true, true);
+    let w = ui.pill_width("Deshacer", true, true);
     let undo = Rect::new(row.right() - w, row.center().y - PILL_SMALL / 2.0, w, PILL_SMALL);
     let x = row.x + TEXT_X;
     let head_st = TextStyle::body().weight(Weight::Semibold);
-    let (hw, _) = ui.c.measure("Saved", &head_st, 200.0);
-    ui.c.text("Saved", Rect::new(x, row.y, hw + 2.0, row.h), &head_st);
+    let (hw, _) = ui.c.measure("Guardado", &head_st, 200.0);
+    ui.c.text("Guardado", Rect::new(x, row.y, hw + 2.0, row.h), &head_st);
     let line_x = x + hw + 8.0;
     ui.c.text(&oyenza::saved_line(saved), Rect::new(line_x, row.y, (undo.x - 12.0 - line_x).max(0.0), row.h), &TextStyle::body().color(palette::TEXT_DIM));
-    if ui.pill(wid("oyenza.undo"), undo, "Undo", Some(Icon::Undo), PillStyle::UtilityAccent(ACCENT)).clicked {
+    if ui.pill(wid("oyenza.undo"), undo, "Deshacer", Some(Icon::Undo), PillStyle::UtilityAccent(ACCENT)).clicked {
         for s in saved {
             st.cmd(Command::Oyenza(OyenzaCmd::Undo(s.id.clone())));
         }

@@ -71,10 +71,10 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, _t: HudTag, body: Rect) -> bool {
     match hud.kind {
         HudKind::Volume { level, muted } => volume(ui, st, body, level, muted),
         HudKind::Charging { percent, plugged } => {
-            let (icon, color, label) = if plugged { (Icon::Bolt, palette::GREEN, "Charging") } else { (Icon::Battery, palette::TEXT, "On battery") };
+            let (icon, color, label) = if plugged { (Icon::Bolt, palette::GREEN, "Cargando") } else { (Icon::Battery, palette::TEXT, "Con batería") };
             power(ui, body, icon, color, label, percent, plugged);
         }
-        HudKind::LowBattery { percent } => power(ui, body, Icon::Battery, palette::RED, "Low battery", percent, false),
+        HudKind::LowBattery { percent } => power(ui, body, Icon::Battery, palette::RED, "Batería baja", percent, false),
         HudKind::Bluetooth { name, connected, battery, audio } => bluetooth(ui, st, body, &name, connected, battery, audio),
     }
     true
@@ -108,7 +108,7 @@ fn volume(ui: &mut Ui, st: &mut AppState, body: Rect, level: f32, muted: bool) {
 
     let vs = value_style();
     // The bar keeps one length for "100%" and "Muted".
-    let slot = ui.c.measure("100%", &vs, 200.0).0.max(ui.c.measure("Muted", &vs, 200.0).0);
+    let slot = ui.c.measure("100%", &vs, 200.0).0.max(ui.c.measure("Silenciado", &vs, 200.0).0);
     let right = body.right() - VALUE_INSET;
     let (x0, x1) = (body.x + TRACK_X, right - slot - VALUE_GAP);
     // The bar glides to new levels; the number is exact immediately (Classic's glide).
@@ -129,7 +129,7 @@ fn volume(ui: &mut Ui, st: &mut AppState, body: Rect, level: f32, muted: bool) {
             ui.c.fill_rrect(Rect::new(bar.x, bar.y, (bar.w * shown).max(TRACK_H), bar.h), TRACK_H / 2.0, FILL);
         }
     }
-    let value = if muted { "Muted".to_string() } else { format!("{}%", (level * 100.0).round() as i32) };
+    let value = if muted { "Silenciado".to_string() } else { format!("{}%", (level * 100.0).round() as i32) };
     ui.c.text(&value, Rect::new(right - slot - 4.0, body.y, slot + 4.0, body.h), &vs.right());
 }
 
@@ -184,7 +184,7 @@ fn bluetooth(ui: &mut Ui, st: &AppState, body: Rect, name: &str, connected: bool
     ui.c.icon(if audio { Icon::Headphones } else { Icon::Bluetooth }, Rect::from_center(c, DISC_GLYPH, DISC_GLYPH), glyph);
 
     let (name_st, state_st) = (label_style(), TextStyle::body().color(palette::TEXT_DIM));
-    let state = if connected { "Connected" } else { "Disconnected" };
+    let state = if connected { "Conectado" } else { "Desconectado" };
     let sw = ui.c.measure(state, &state_st, 400.0).0;
     let nw = ui.c.measure(name, &name_st, 10_000.0).0;
     let x = body.x + TEXT_X;
@@ -238,7 +238,7 @@ fn ink_on(fill: Color) -> Color {
 /// a wrong guess only moves the room in the middle.
 fn bluetooth_w(st: &AppState) -> f32 {
     let Some(HudKind::Bluetooth { name, connected, battery, .. }) = st.hud.as_ref().map(|h| &h.kind) else { return BT_MIN_W };
-    let state = approx_w(if *connected { "Connected" } else { "Disconnected" });
+    let state = approx_w(if *connected { "Conectado" } else { "Desconectado" });
     let end = if battery.is_some() { MID_GAP + CLUSTER_W + BATTERY_INSET } else { BATTERY_INSET };
     (TEXT_X + approx_w(name) + SEP + state + end).clamp(BT_MIN_W, BT_MAX_W).round()
 }

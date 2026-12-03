@@ -160,8 +160,8 @@ pub const JAPANESE_READINGS: Addon = Addon {
 /// the island has no Script tab, no Alt+Shift+S and nothing running for it.
 pub const SCRIPT_READER: Addon = Addon {
     id: "script",
-    title: "Script reader",
-    blurb: "A teleprompter under your webcam, left out of screen shares.",
+    title: "Lector de guion",
+    blurb: "Un teleprompter bajo tu cámara, que no sale al compartir pantalla.",
     mac_blurb: Some("A teleprompter under your webcam."),
     tag: "",
     files: &[],
@@ -178,8 +178,8 @@ pub const SCRIPT_READER: Addon = Addon {
 /// front, System on or off.
 pub const SYSTEM: Addon = Addon {
     id: "system",
-    title: "System",
-    blurb: "Live CPU, GPU, memory, drives, network and power, and the apps using them.",
+    title: "Sistema",
+    blurb: "CPU, GPU, memoria, discos, red y energía en vivo, y las apps que los usan.",
     mac_blurb: None,
     tag: "",
     files: &[],
@@ -262,8 +262,8 @@ pub const DOWNLOADER: Addon = if cfg!(target_os = "macos") { DOWNLOADER_MAC } el
 /// their own releases, and our ffmpeg.exe.
 pub const DOWNLOADER_WINDOWS: Addon = Addon {
     id: "downloader",
-    title: "Downloader",
-    blurb: "Save the video or sound of a link you paste, with yt-dlp.",
+    title: "Descargador",
+    blurb: "Guarda el video o sonido de un enlace que pegues, con yt-dlp.",
     mac_blurb: None,
     tag: "addon-downloader-1",
     files: &[
@@ -329,8 +329,8 @@ pub fn is_downloader_tool(name: &str) -> bool {
 /// ([`Settings::ai_usage_on`]).
 pub const AI_USAGE: Addon = Addon {
     id: "ai",
-    title: "AI usage",
-    blurb: "Track your AI usage.",
+    title: "Uso de IA",
+    blurb: "Sigue tu uso de IA.",
     mac_blurb: None,
     tag: "",
     files: &[],
@@ -375,26 +375,30 @@ pub const MEETING_NOTES: Addon = Addon {
 /// Every add-on, in the order the Add-ons page lists them.
 pub const ALL: [&Addon; 12] = [&PRAYER_TIMES, &JAPANESE_READINGS, &SCRIPT_READER, &SYSTEM, &HEALTH, &STOCKS, &CAFFEINE, &SCREEN_RECORDER, &AI_USAGE, &MEETING_NOTES, &IELTS, &DOWNLOADER];
 
+/// The add-ons Dynamic Atrio offers: the rest of [`ALL`] (prayer times,
+/// Japanese readings, Health, Stocks, Caffeine, the Oyenza recorder, meeting
+/// notes through Oyenza's server, IELTS) stay in the code but are never
+/// listed, switched on or run.
+pub fn offered(a: &Addon) -> bool {
+    [SCRIPT_READER.id, SYSTEM.id, AI_USAGE.id, DOWNLOADER.id].contains(&a.id)
+}
+
 /// Whether Japanese readings switch themselves on for a song whose kanji went
 /// unread for want of them (`wants`): only while the person reads
 /// pronunciations, and only if they never switched the add-on on or off
 /// themselves (one switched off by hand stays off).
 pub fn ja_switches_on(settings: &Settings, wants: bool) -> bool {
-    wants && settings.lyrics_pronunciation && settings.addon_unset(JAPANESE_READINGS.id)
+    // Dynamic Atrio: Japanese readings are not offered.
+    let _ = (wants, settings);
+    false
 }
 
 /// What the Music page says under a Japanese song whose kanji went unread for
 /// want of Japanese readings, by where that add-on stands, and whether a
 /// click gets it (switches it on). None once it's in place.
-pub fn ja_offer(status: Status) -> Option<(String, bool)> {
-    match status {
-        Status::Off => Some((format!("Romaji for kanji: get Japanese readings ({})", fmt_bytes(JAPANESE_READINGS.size())), true)),
-        Status::Checking => Some(("Checking Japanese readings\u{2026}".to_string(), false)),
-        Status::Downloading { done, total } => Some((format!("Getting Japanese readings \u{b7} {} of {}", fmt_bytes(done), fmt_bytes(total)), false)),
-        Status::Waiting => Some(("Japanese readings download once you're online".to_string(), false)),
-        Status::Failed | Status::Unpinned => Some(("Japanese readings didn't download: see Add-ons".to_string(), false)),
-        Status::Ready => None,
-    }
+pub fn ja_offer(_status: Status) -> Option<(String, bool)> {
+    // Dynamic Atrio: Japanese readings are not offered.
+    None
 }
 
 /// Where an add-on stands, as the Add-ons page shows it.
@@ -427,16 +431,16 @@ impl Status {
 
     /// The line under the add-on's name; `mac`: in the Mac app.
     pub fn line(self, addon: &Addon, mac: bool) -> String {
-        let here = if mac { "this Mac" } else { "this PC" };
+        let here = if mac { "this Mac" } else { "esta PC" };
         match self {
             Status::Off => addon.mac_blurb.filter(|_| mac).unwrap_or(addon.blurb).to_string(),
-            Status::Checking => format!("Checking its files on {here}"),
-            Status::Downloading { done, total } => format!("Downloading · {} of {}", fmt_bytes(done), fmt_bytes(total)),
-            Status::Waiting => "No internet. It downloads by itself once you're back online.".to_string(),
-            Status::Ready if !addon.downloads() => "On".to_string(),
-            Status::Ready => format!("On · {} on {here}", fmt_bytes(addon.size())),
-            Status::Failed => "The download didn't come through right. Switch it off and on to try again.".to_string(),
-            Status::Unpinned => "This version can't get its files yet, so it stays off.".to_string(),
+            Status::Checking => format!("Revisando sus archivos en {here}"),
+            Status::Downloading { done, total } => format!("Descargando · {} de {}", fmt_bytes(done), fmt_bytes(total)),
+            Status::Waiting => "Sin internet. Se descarga solo cuando vuelvas a tener conexión.".to_string(),
+            Status::Ready if !addon.downloads() => "Activado".to_string(),
+            Status::Ready => format!("Activado · {} en {here}", fmt_bytes(addon.size())),
+            Status::Failed => "La descarga no llegó bien. Apágalo y préndelo para reintentar.".to_string(),
+            Status::Unpinned => "Esta versión aún no puede obtener sus archivos, así que queda apagado.".to_string(),
         }
     }
 
@@ -455,28 +459,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn japanese_readings_switch_on_once_for_a_song_that_needs_them() {
-        let mut s = Settings::default();
-        assert!(ja_switches_on(&s, true), "the first Japanese song with unread kanji");
-        assert!(!ja_switches_on(&s, false), "a song that reads without them");
-        s.lyrics_pronunciation = false;
-        assert!(!ja_switches_on(&s, true), "pronunciations off: nothing to read them for");
-        s.lyrics_pronunciation = true;
-        s.set_addon(JAPANESE_READINGS.id, true);
-        assert!(!ja_switches_on(&s, true), "already on");
-        s.set_addon(JAPANESE_READINGS.id, false);
-        assert!(!ja_switches_on(&s, true), "switched off by hand: stays off");
-        // Another add-on's switch doesn't count as an answer.
-        let mut s = Settings::default();
-        s.set_addon(PRAYER_TIMES.id, false);
-        assert!(ja_switches_on(&s, true));
+    fn japanese_readings_never_switch_on() {
+        // Dynamic Atrio doesn't offer Japanese readings.
+        let s = Settings::default();
+        assert!(!ja_switches_on(&s, true));
     }
 
     #[test]
     fn script_reader_is_built_in() {
         assert!(!SCRIPT_READER.downloads() && SCRIPT_READER.size() == 0);
         assert!(PRAYER_TIMES.downloads() && JAPANESE_READINGS.downloads());
-        assert_eq!(Status::Ready.line(&SCRIPT_READER, false), "On");
+        assert_eq!(Status::Ready.line(&SCRIPT_READER, false), "Activado");
         assert_eq!(Status::Off.line(&SCRIPT_READER, true), "A teleprompter under your webcam.");
         assert_eq!(Addon::find("script"), Some(&SCRIPT_READER));
     }
@@ -490,7 +483,7 @@ mod tests {
     #[test]
     fn ai_usage_comes_with_pro_until_switched_off() {
         assert!(!AI_USAGE.downloads() && AI_USAGE.size() == 0);
-        assert_eq!(Status::Off.line(&AI_USAGE, false), "Track your AI usage.");
+        assert_eq!(Status::Off.line(&AI_USAGE, false), "Sigue tu uso de IA.");
         let mut s = Settings::default();
         assert!(!s.ai_usage_on(false), "no Pro: no AI tab");
         assert!(s.ai_usage_on(true), "Pro is the switch");
@@ -505,7 +498,7 @@ mod tests {
         for a in [&SYSTEM, &HEALTH, &STOCKS, &CAFFEINE, &IELTS, &MEETING_NOTES] {
             assert!(!a.downloads() && a.size() == 0, "{}", a.id);
             assert_eq!(Addon::find(a.id), Some(a));
-            assert_eq!(Status::Ready.line(a, false), "On");
+            assert_eq!(Status::Ready.line(a, false), "Activado");
             assert!(!Settings::default().addon_on(a.id), "{} is off for everyone until they switch it on", a.id);
         }
         // Clipboard history left the app after 0.2.8: no add-on by that id.
@@ -562,23 +555,22 @@ mod tests {
         let ja = Addon::find("ja").unwrap();
         assert_eq!(ja.url(&ja.files[0]), "https://github.com/lucacadalora/oyenza-studio/releases/download/addon-ja-1/ja-readings.dic.zst");
         assert_eq!(Status::Off.line(ja, false), ja.blurb);
-        assert_eq!(Status::Ready.line(ja, false), "On · 3.8 MB on this PC");
+        assert_eq!(Status::Ready.line(ja, false), "Activado · 3.8 MB en esta PC");
         // The Mac app has no Windows reason to give, and says Mac.
         assert_eq!(Status::Off.line(ja, true), "Romaji under kanji in Japanese lyrics.");
-        assert_eq!(Status::Checking.line(ja, true), "Checking its files on this Mac");
-        assert_eq!(Status::Ready.line(ja, true), "On · 3.8 MB on this Mac");
+        assert_eq!(Status::Checking.line(ja, true), "Revisando sus archivos en this Mac");
+        assert_eq!(Status::Ready.line(ja, true), "Activado · 3.8 MB en this Mac");
     }
 
     #[test]
-    fn the_music_page_offers_japanese_readings_until_they_are_here() {
-        assert_eq!(ja_offer(Status::Off), Some(("Romaji for kanji: get Japanese readings (3.8 MB)".to_string(), true)));
-        let (line, click) = ja_offer(Status::Downloading { done: 1_700_000, total: JAPANESE_READINGS.size() }).unwrap();
-        assert_eq!(line, "Getting Japanese readings · 1.7 MB of 3.8 MB");
-        assert!(!click);
-        for s in [Status::Checking, Status::Waiting, Status::Failed] {
-            assert!(ja_offer(s).is_some_and(|(_, click)| !click), "{s:?} says where it stands, nothing to click");
-        }
-        assert_eq!(ja_offer(Status::Ready), None);
+    fn the_music_page_never_offers_japanese_readings() {
+        assert_eq!(ja_offer(Status::Off), None);
+    }
+
+    #[test]
+    fn dynamic_atrio_offers_four_add_ons() {
+        let ids: Vec<&str> = ALL.iter().filter(|a| offered(a)).map(|a| a.id).collect();
+        assert_eq!(ids, ["script", "system", "ai", "downloader"]);
     }
 
     #[test]
@@ -594,8 +586,8 @@ mod tests {
         let a = &PRAYER_TIMES;
         assert_eq!(Status::Off.line(a, false), a.blurb);
         assert_eq!(Status::Off.line(a, true), a.blurb, "no Mac line of its own: the same");
-        assert_eq!(Status::Downloading { done: 500_000, total: a.size() }.line(a, false), "Downloading · 500 KB of 959 KB");
-        assert_eq!(Status::Ready.line(a, false), "On · 959 KB on this PC");
+        assert_eq!(Status::Downloading { done: 500_000, total: a.size() }.line(a, false), "Descargando · 500 KB de 959 KB");
+        assert_eq!(Status::Ready.line(a, false), "Activado · 959 KB en esta PC");
         assert!(!Status::Off.is_on() && Status::Waiting.is_on() && Status::Failed.is_on());
         assert_eq!(Status::Downloading { done: 1, total: 4 }.progress(), Some(0.25));
         assert_eq!(Status::Downloading { done: 0, total: 0 }.progress(), Some(0.0));
@@ -695,9 +687,9 @@ mod tests {
         // The switch stays off and the line says why; nothing comes in.
         let s = Status::Unpinned;
         assert!(!s.is_on() && s.progress().is_none());
-        assert_eq!(s.line(&SOON, false), "This version can't get its files yet, so it stays off.");
+        assert_eq!(s.line(&SOON, false), "Esta versión aún no puede obtener sus archivos, así que queda apagado.");
         assert_eq!(s.line(&SOON, true), s.line(&SOON, false));
-        assert!(ja_offer(s).is_some_and(|(_, click)| !click));
+        assert!(ja_offer(s).is_none());
     }
 
     #[test]
@@ -745,7 +737,7 @@ mod tests {
             pro: false,
         };
         assert_eq!(fmt_bytes(BIG.size()), "30 MB", "its size on the page while it's off");
-        assert_eq!(Status::Downloading { done: 12_345_678, total: BIG.size() }.line(&BIG, false), "Downloading · 12 MB of 30 MB");
-        assert_eq!(Status::Ready.line(&BIG, false), "On · 30 MB on this PC");
+        assert_eq!(Status::Downloading { done: 12_345_678, total: BIG.size() }.line(&BIG, false), "Descargando · 12 MB de 30 MB");
+        assert_eq!(Status::Ready.line(&BIG, false), "Activado · 30 MB en esta PC");
     }
 }

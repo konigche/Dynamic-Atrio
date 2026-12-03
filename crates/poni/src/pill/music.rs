@@ -207,7 +207,7 @@ fn draw_session(ui: &mut Ui, st: &mut AppState, area: Rect, a: &mut Anim, fr: &F
     let source_st = TextStyle::caption().weight(Weight::Semibold).color(palette::TEXT_FAINT);
     tracked(ui, &source, row(tx, tw, y0 + SOURCE_CAP, source_st.size), &source_st);
     let title = match m.title.trim() {
-        "" => "Unknown title",
+        "" => "Título desconocido",
         t => t,
     };
     let artist = match m.artist.trim() {
@@ -363,9 +363,9 @@ fn draw_empty(ui: &mut Ui, area: Rect) {
     let tx = classic::snap(x0 + ART + GAP_ART, scale);
     let tw = (area.right() - tx).max(0.0);
     let title = TextStyle::value();
-    ui.c.text("Nothing playing", row(tx, tw, y0 + EMPTY_TITLE_CAP, title.size), &title);
+    ui.c.text("No suena nada", row(tx, tw, y0 + EMPTY_TITLE_CAP, title.size), &title);
     let hint = TextStyle::body().color(palette::TEXT_DIM);
-    ui.c.text("Play music in Spotify, a browser or any media app", row(tx, tw, y0 + EMPTY_HINT_CAP, hint.size), &hint);
+    ui.c.text("Pon música en Spotify, un navegador o cualquier reproductor", row(tx, tw, y0 + EMPTY_HINT_CAP, hint.size), &hint);
 }
 
 /// A one-line, vertically centred text box whose capitals start at `cap_top`.

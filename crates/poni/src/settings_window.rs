@@ -114,19 +114,22 @@ pub struct Surfaces {
     group_press: Color,
 }
 
+/// Atrio's surfaces (the web app's tokens in `src/index.css`): by night its
+/// espresso page, card and raised steps; by day linen, the sidebar a shade
+/// deeper, cream cards.
 const DARK: Surfaces = Surfaces {
-    ground: Color::hex(0x1C1C1E),
-    sidebar: Color::hex(0x242426),
-    group: Color::hex(0x2C2C2E),
-    group_hover: Color::hex(0x333336),
-    group_press: Color::hex(0x3A3A3D),
+    ground: Color::hex(0x17100B),
+    sidebar: Color::hex(0x1F1510),
+    group: Color::hex(0x2D2019),
+    group_hover: Color::hex(0x3B2A20),
+    group_press: Color::hex(0x4F3B2E),
 };
 const LIGHT: Surfaces = Surfaces {
-    ground: Color::hex(0xF2F2F7),
-    sidebar: Color::hex(0xE6E6EB),
-    group: Color::hex(0xFFFFFF),
-    group_hover: Color::hex(0xF7F7F9),
-    group_press: Color::hex(0xEDEDF1),
+    ground: Color::hex(0xF6EDE0),
+    sidebar: Color::hex(0xEFE3D3),
+    group: Color::hex(0xFFFAF3),
+    group_hover: Color::hex(0xFBF3E8),
+    group_press: Color::hex(0xF3E7D8),
 };
 
 pub fn surfaces(light: bool) -> Surfaces {
@@ -141,7 +144,7 @@ pub fn surfaces(light: bool) -> Surfaces {
 const RULE: Color = Color::white(0.08);
 const EDGE: Color = Color::white(0.10);
 /// Behind the theme cards' little screens.
-const WALLPAPER: Color = Color::hex(0x3B4A7A);
+const WALLPAPER: Color = Color::hex(0xB08868);
 
 /// The window's sections, in the sidebar's order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,18 +184,18 @@ impl Section {
     pub fn title(self) -> &'static str {
         match self {
             Section::General => "General",
-            Section::Appearance => "Appearance",
-            Section::Island => "Island",
-            Section::Music => "Music and lyrics",
-            Section::Popups => "Pop-ups",
-            Section::Tabs => "Tabs",
-            Section::Addons => "Add-ons",
+            Section::Appearance => "Apariencia",
+            Section::Island => "Isla",
+            Section::Music => "Música y letras",
+            Section::Popups => "Avisos emergentes",
+            Section::Tabs => "Pestañas",
+            Section::Addons => "Complementos",
             Section::Focus => "Focus",
             Section::Prayer => "Prayer times",
             Section::Caffeine => "Caffeine",
-            Section::Ai => "AI usage",
+            Section::Ai => "Uso de IA",
             Section::Oyenza => "Oyenza account",
-            Section::About => "About",
+            Section::About => "Acerca de",
         }
     }
 
@@ -236,19 +239,21 @@ impl Section {
     /// The colour of its tile in the sidebar.
     fn tint(self) -> Color {
         match self {
-            Section::General => Color::hex(0x8E8E93),
-            Section::Appearance => Color::hex(0x5E5CE6),
-            Section::Island => palette::BLUE,
-            Section::Music => palette::PINK,
-            Section::Popups => palette::CYAN,
-            Section::Tabs => palette::GREEN,
-            Section::Addons => Color::hex(0x0A84FF),
-            Section::Focus => palette::ORANGE,
-            Section::Prayer => Color::hex(0x30B0A0),
-            Section::Caffeine => Color::hex(0xA2845E),
-            Section::Ai => palette::PURPLE,
-            Section::Oyenza => palette::ORANGE,
-            Section::About => Color::hex(0x8E8E93),
+            // Atrio's warm palette: terracotta, its deep shade, sage, ochre,
+            // plum, teal and the espresso greys.
+            Section::General => Color::hex(0x7A6252),
+            Section::Appearance => Color::hex(0xC2633A),
+            Section::Island => Color::hex(0x8E3F22),
+            Section::Music => Color::hex(0xB5536A),
+            Section::Popups => Color::hex(0x4F8A8B),
+            Section::Tabs => Color::hex(0x6F7D58),
+            Section::Addons => Color::hex(0xB5832A),
+            Section::Focus => Color::hex(0xC2633A),
+            Section::Prayer => Color::hex(0x4F8A8B),
+            Section::Caffeine => Color::hex(0x8F7765),
+            Section::Ai => Color::hex(0x8A5A83),
+            Section::Oyenza => Color::hex(0xC2633A),
+            Section::About => Color::hex(0x7A6252),
         }
     }
 
@@ -259,6 +264,8 @@ impl Section {
             Section::Prayer => st.prayer_on(),
             Section::Caffeine => st.caffeine_on(),
             Section::Ai => st.ai_usage_on(),
+            // Dynamic Atrio: no Oyenza account.
+            Section::Oyenza => crate::state::upstream_features(),
             _ => true,
         }
     }
@@ -376,26 +383,28 @@ pub enum Act {
 }
 
 /// How long the pointer rests on the island before it opens (ms).
-const HOVER: [(u32, &str); 3] = [(120, "Quick"), (220, "Normal"), (450, "Slow")];
+const HOVER: [(u32, &str); 3] = [(120, "Rápido"), (220, "Normal"), (450, "Lento")];
 /// How long it stays open after the pointer leaves (ms).
-const CLOSE: [(u32, &str); 3] = [(0, "At once"), (400, "Short"), (1000, "Long")];
-const DISPLAYS: [(MonitorChoice, &str); 2] = [(MonitorChoice::Primary, "Main display"), (MonitorChoice::Cursor, "Under the pointer")];
-const FULLSCREEN: [(bool, &str); 2] = [(true, "Hide"), (false, "Stay on top")];
+const CLOSE: [(u32, &str); 3] = [(0, "Al instante"), (400, "Corto"), (1000, "Largo")];
+const DISPLAYS: [(MonitorChoice, &str); 2] = [(MonitorChoice::Primary, "Pantalla principal"), (MonitorChoice::Cursor, "Bajo el puntero")];
+const FULLSCREEN: [(bool, &str); 2] = [(true, "Ocultar"), (false, "Quedarse encima")];
 const SOUNDS: [(PrayerSound, &str); 3] = [(PrayerSound::Adzan, "Adzan"), (PrayerSound::Tone, "Tone"), (PrayerSound::Silent, "Silent")];
 /// Whose times and Hijri dates (the Prayer page's place picker has the same).
 const FOLLOWS: [(PrayerFollow, &str); 2] = [(PrayerFollow::Kemenag, "Kemenag"), (PrayerFollow::Muhammadiyah, "Muhammadiyah (KHGT)")];
-const THEMES: [(Theme, &str, &str); 5] = [
-    (Theme::Classic, "Classic", "A black island at the top edge"),
-    (Theme::Oyen, "Oyen", "Oyen lives in the island"),
-    (Theme::Glass, "Glass", "Frosted glass over your screen"),
-    (Theme::Pill, "Pill", "Floats just below the top edge"),
-    (Theme::Diorama, "Diorama", "A little place that keeps your day"),
+const THEMES: [(Theme, &str, &str); 7] = [
+    (Theme::Classic, "Clásico", "Una isla negra en el borde superior"),
+    (Theme::Oyen, "Crema", "Papel crema y tinta café"),
+    (Theme::Glass, "Cristal", "Cristal esmerilado sobre tu pantalla"),
+    (Theme::Pill, "Píldora", "Flota justo debajo del borde"),
+    (Theme::Diorama, "Diorama", "Un pequeño lugar que sigue tu día"),
+    (Theme::AtrioDia, "Atrio día", "Lino, café y terracota"),
+    (Theme::AtrioNoche, "Atrio noche", "Café oscuro y crema"),
 ];
 /// Start with Windows, or at login on a Mac (its menu bar says so).
 const AUTOSTART: (&str, &str) = if cfg!(target_os = "macos") {
-    ("Start at login", "Opens Oyenza Studio when you log in")
+    ("Iniciar al iniciar sesión", "Abre Dynamic Atrio al iniciar sesión")
 } else {
-    ("Start with Windows", "Opens Oyenza Studio when you sign in")
+    ("Iniciar con Windows", "Abre Dynamic Atrio al iniciar sesión en Windows")
 };
 const WIDTH_STEP: f32 = 20.0;
 const OFFSET_STEP: i32 = 100;
@@ -419,14 +428,13 @@ fn nearest(list: &[(u32, &str)], ms: u32) -> Option<usize> {
     list.iter().enumerate().min_by_key(|(_, (v, _))| v.abs_diff(ms)).map(|(i, _)| i)
 }
 
-fn idle_name(s: IdleStyle, theme: Theme) -> &'static str {
+fn idle_name(s: IdleStyle, _theme: Theme) -> &'static str {
     match s {
-        IdleStyle::Clock => "Clock",
-        IdleStyle::Eyes if theme == Theme::Oyen => "Oyen",
-        IdleStyle::Eyes => "Eyes",
-        IdleStyle::Minimal => "Minimal",
-        IdleStyle::Hidden => "Hidden",
-        IdleStyle::Status => "Status",
+        IdleStyle::Clock => "Reloj",
+        IdleStyle::Eyes => "Ojos",
+        IdleStyle::Minimal => "Mínima",
+        IdleStyle::Hidden => "Oculta",
+        IdleStyle::Status => "Estado",
     }
 }
 
@@ -451,7 +459,7 @@ fn half_life_text(h: f32) -> String {
 /// The lyrics' shift as people say it.
 fn offset_text(ms: i32) -> String {
     match ms {
-        0 => "On time".into(),
+        0 => "A tiempo".into(),
         _ => format!("{}{:.1} s", if ms > 0 { "−" } else { "+" }, ms.unsigned_abs() as f32 / 1000.0),
     }
 }
@@ -463,11 +471,11 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
         Section::General => {
             let mut rows = vec![
                 item(Key::Autostart, AUTOSTART.0, Some(AUTOSTART.1), Ctl::Switch(st.ui.autostart)),
-                switch(Key::Sounds, "Sounds", Some("A soft sound for timers, drops and reminders"), s.sounds),
-                switch(Key::Clock24, "24-hour clock", None, s.use_24h),
+                switch(Key::Sounds, "Sonidos", Some("Un sonido suave para temporizadores, archivos y recordatorios"), s.sounds),
+                switch(Key::Clock24, "Reloj de 24 horas", None, s.use_24h),
             ];
             if s.system_on() {
-                rows.push(switch(Key::SystemHistory, "Keep System page history", Some("The charts keep the last minute while the page is closed"), s.system_history));
+                rows.push(switch(Key::SystemHistory, "Guardar historial de Sistema", Some("Las gráficas guardan el último minuto con la página cerrada"), s.system_history));
             }
             vec![Block::Version, Block::Group(None, rows)]
         }
@@ -478,8 +486,8 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
             vec![
                 Block::Themes,
                 Block::Group(
-                    Some("Island at rest"),
-                    vec![item(Key::IdleLook, "Idle look", Some("What the closed island shows"), Ctl::Choice(look_names, looks.iter().position(|l| *l == shown)))],
+                    Some("Isla en reposo"),
+                    vec![item(Key::IdleLook, "En reposo", Some("Lo que muestra la isla cerrada"), Ctl::Choice(look_names, looks.iter().position(|l| *l == shown)))],
                 ),
             ]
         }
@@ -487,92 +495,92 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
             // The Mac's island goes where the notch is; the game readout is Windows'.
             let mut shows = Vec::new();
             if cfg!(windows) {
-                shows.push(item(Key::Display, "Display", Some("The screen the island hangs on"), Ctl::Choice(names(&DISPLAYS), chosen(&DISPLAYS, s.monitor))));
+                shows.push(item(Key::Display, "Pantalla", Some("La pantalla donde cuelga la isla"), Ctl::Choice(names(&DISPLAYS), chosen(&DISPLAYS, s.monitor))));
             }
-            shows.push(item(Key::Fullscreen, "In full-screen apps", Some("Games and videos that fill the screen"), Ctl::Choice(names(&FULLSCREEN), chosen(&FULLSCREEN, s.hide_in_fullscreen))));
+            shows.push(item(Key::Fullscreen, "Con apps en pantalla completa", Some("Juegos y videos que llenan la pantalla"), Ctl::Choice(names(&FULLSCREEN), chosen(&FULLSCREEN, s.hide_in_fullscreen))));
             if cfg!(windows) {
-                shows.push(switch(Key::GameStats, "Show FPS, GPU and CPU over games", Some("Keeps the island on top of full-screen apps"), s.game_stats));
-                shows.push(switch(Key::GamePeek, "Only for a few seconds", Some("Then the island hides and adds no delay to the game"), s.game_peek));
+                shows.push(switch(Key::GameStats, "Mostrar FPS, GPU y CPU sobre juegos", Some("Mantiene la isla encima de apps en pantalla completa"), s.game_stats));
+                shows.push(switch(Key::GamePeek, "Solo unos segundos", Some("Luego la isla se oculta y no agrega retraso al juego"), s.game_peek));
             }
             vec![
                 Block::Group(
-                    Some("Opening and closing"),
+                    Some("Abrir y cerrar"),
                     vec![
-                        item(Key::HoverDelay, "Opens after", Some("How long the pointer rests on the island first"), Ctl::Choice(names(&HOVER), nearest(&HOVER, s.hover_delay_ms))),
-                        item(Key::CloseDelay, "Closes", Some("Once the pointer leaves the open island"), Ctl::Choice(names(&CLOSE), nearest(&CLOSE, s.collapse_delay_ms))),
-                        item(Key::Width, "Width when open", Some("Wider gives the pages more room"), Ctl::Stepper(format!("{:.0}", s.expanded_width))),
+                        item(Key::HoverDelay, "Abre después de", Some("Cuánto debe quedarse el puntero sobre la isla"), Ctl::Choice(names(&HOVER), nearest(&HOVER, s.hover_delay_ms))),
+                        item(Key::CloseDelay, "Cierra", Some("Cuando el puntero sale de la isla abierta"), Ctl::Choice(names(&CLOSE), nearest(&CLOSE, s.collapse_delay_ms))),
+                        item(Key::Width, "Ancho al abrir", Some("Más ancho da más espacio a las páginas"), Ctl::Stepper(format!("{:.0}", s.expanded_width))),
                     ],
                 ),
-                Block::Group(Some("Where it shows"), shows),
+                Block::Group(Some("Dónde aparece"), shows),
             ]
         }
         Section::Music => vec![
             Block::Group(
-                Some("Lyrics"),
+                Some("Letras"),
                 vec![
-                    switch(Key::Lyrics, "Synced lyrics", Some("Lyrics move with the song, from LRCLIB"), s.lyrics),
-                    switch(Key::Pronunciation, "Lyrics pronunciation", Some("Romaji, pinyin and Korean under the lines"), s.lyrics_pronunciation),
-                    item(Key::LyricsOffset, "Timing", Some("Shift every line earlier or later"), Ctl::Stepper(offset_text(s.lyrics_offset_ms))),
+                    switch(Key::Lyrics, "Letras sincronizadas", Some("Las letras siguen la canción, de LRCLIB"), s.lyrics),
+                    switch(Key::Pronunciation, "Pronunciación de letras", Some("Romaji, pinyin y coreano bajo las líneas"), s.lyrics_pronunciation),
+                    item(Key::LyricsOffset, "Ajuste de tiempo", Some("Adelanta o atrasa todas las líneas"), Ctl::Stepper(offset_text(s.lyrics_offset_ms))),
                 ],
             ),
-            Block::Group(Some("Closed island"), vec![switch(Key::MediaActivity, "Show what's playing", Some("The song and its cover on the closed island"), s.show_media_activity)]),
+            Block::Group(Some("Isla cerrada"), vec![switch(Key::MediaActivity, "Mostrar lo que suena", Some("La canción y su portada en la isla cerrada"), s.show_media_activity)]),
         ],
         Section::Popups => vec![Block::Group(
-            Some("The island shows a pop-up for"),
+            Some("La isla muestra un aviso para"),
             vec![
-                switch(Key::HudVolume, "Volume", Some("When you change the volume or mute"), s.hud_volume),
-                switch(Key::HudPower, "Charger and battery", Some("When you plug in, unplug or run low"), s.hud_power),
-                switch(Key::HudBluetooth, "Bluetooth", Some("When headphones and other devices connect"), s.hud_bluetooth),
+                switch(Key::HudVolume, "Volumen", Some("Cuando cambias el volumen o silencias"), s.hud_volume),
+                switch(Key::HudPower, "Cargador y batería", Some("Al conectar, desconectar o con batería baja"), s.hud_power),
+                switch(Key::HudBluetooth, "Bluetooth", Some("Cuando se conectan audífonos y otros dispositivos"), s.hud_bluetooth),
             ],
         )],
         Section::Tabs => {
             let pages = start_pages(st);
             let start = PageKind::from_key(&s.start_page);
-            let start_name = if pages.contains(&start) { start.title() } else { pages.first().map_or("Music", |p| p.title()) };
-            let mut open = vec![switch(Key::RememberPage, "Open where you left off", Some("The page you last had open"), s.remember_page)];
+            let start_name = if pages.contains(&start) { start.title() } else { pages.first().map_or("Música", |p| p.title()) };
+            let mut open = vec![switch(Key::RememberPage, "Abrir donde te quedaste", Some("La última página que tenías abierta"), s.remember_page)];
             if !s.remember_page {
-                open.push(item(Key::StartPage, "Opens on", None, Ctl::Stepper(start_name.to_string())));
+                open.push(item(Key::StartPage, "Abre en", None, Ctl::Stepper(start_name.to_string())));
             }
             // Notifications only in a copy that can read them; off, nothing listens.
             let tabs = crate::pages::hideable_tabs(st)
                 .iter()
                 .map(|&p| {
-                    let sub = (p == PageKind::Notifications).then_some("Messages from WhatsApp, Telegram and your phone");
+                    let sub = (p == PageKind::Notifications).then_some("Mensajes de WhatsApp, Telegram y tu celular");
                     item(Key::Tab(p), p.title(), sub, Ctl::Switch(Some(!st.tab_hidden(p))))
                 })
                 .collect();
-            vec![Block::Group(Some("When the island opens"), open), Block::Group(Some("Tabs in the island"), tabs), Block::Note("Oyenza and the add-ons' pages always have a tab.")]
+            vec![Block::Group(Some("Cuando se abre la isla"), open), Block::Group(Some("Pestañas en la isla"), tabs), Block::Note("Las páginas de complementos siempre tienen pestaña.")]
         }
         Section::Addons => vec![Block::Addons],
         Section::Focus => {
             let p = &s.pomodoro;
             let every = match p.long_every {
-                0 => "Never".to_string(),
-                1 => "1 session".to_string(),
+                0 => "Nunca".to_string(),
+                1 => "1 sesión".to_string(),
                 n => format!("{n} sessions"),
             };
             vec![
                 Block::Group(
-                    Some("Lengths"),
+                    Some("Duraciones"),
                     vec![
                         item(Key::FocusMin, "Focus", None, Ctl::Stepper(minutes(p.focus_min))),
-                        item(Key::ShortBreak, "Short break", None, Ctl::Stepper(minutes(p.short_break_min))),
-                        item(Key::LongBreak, "Long break", None, Ctl::Stepper(minutes(p.long_break_min))),
-                        item(Key::LongEvery, "Long break after", Some("Focus sessions before a long break"), Ctl::Stepper(every)),
+                        item(Key::ShortBreak, "Descanso corto", None, Ctl::Stepper(minutes(p.short_break_min))),
+                        item(Key::LongBreak, "Descanso largo", None, Ctl::Stepper(minutes(p.long_break_min))),
+                        item(Key::LongEvery, "Descanso largo después de", Some("Sesiones de enfoque antes de un descanso largo"), Ctl::Stepper(every)),
                     ],
                 ),
                 Block::Group(
-                    Some("Starting by itself"),
+                    Some("Inicio automático"),
                     vec![
-                        switch(Key::AutoBreaks, "Breaks", Some("A break starts when a focus session ends"), p.auto_start_breaks),
-                        switch(Key::AutoFocus, "Focus sessions", Some("The next session starts when a break ends"), p.auto_start_focus),
+                        switch(Key::AutoBreaks, "Descansos", Some("El descanso empieza al terminar una sesión de enfoque"), p.auto_start_breaks),
+                        switch(Key::AutoFocus, "Sesiones de enfoque", Some("La siguiente sesión empieza al terminar el descanso"), p.auto_start_focus),
                     ],
                 ),
             ]
         }
         Section::Prayer => {
             let p = &s.prayer;
-            let countdown = if p.remind_before_min == 0 { "Off".to_string() } else { minutes(p.remind_before_min) };
+            let countdown = if p.remind_before_min == 0 { "Apagado".to_string() } else { minutes(p.remind_before_min) };
             let follow_sub = match p.follow {
                 PrayerFollow::Kemenag => "Kemenag's times, the government's Hijri dates",
                 PrayerFollow::Muhammadiyah => "Majelis Tarjih's times, the KHGT calendar",
@@ -596,11 +604,11 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
         }
         Section::Ai => {
             let u = &s.usage;
-            let mut rows = vec![switch(Key::AiNotices, "Heads-up notices", Some("When a plan's limit gets close, runs out or comes back"), u.notices)];
+            let mut rows = vec![switch(Key::AiNotices, "Avisos previos", Some("Cuando el límite de un plan se acerca, se acaba o vuelve"), u.notices)];
             if u.notices {
-                rows.push(item(Key::AiNear, "Close to the limit at", None, Ctl::Stepper(format!("{} %", st.usage_near_pct()))));
+                rows.push(item(Key::AiNear, "Cerca del límite al", None, Ctl::Stepper(format!("{} %", st.usage_near_pct()))));
             }
-            vec![Block::Group(None, rows), Block::Note("Services, keys and the Oyenza Inference connect are on the AI tab.")]
+            vec![Block::Group(None, rows), Block::Note("Los servicios y claves están en la pestaña IA.")]
         }
         Section::Caffeine => {
             let c = s.caffeine.sane();
@@ -625,15 +633,15 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
             Block::Group(
                 None,
                 vec![
-                    item(Key::ReleaseNotes, "What's new", Some("This version's release notes"), Ctl::Button("Open")),
-                    item(Key::LyricsCredit, "Lyrics", Some("Synced lyrics come from LRCLIB"), Ctl::Button("lrclib.net")),
+                    item(Key::ReleaseNotes, "Novedades", Some("Las notas de esta versión"), Ctl::Button("Abrir")),
+                    item(Key::LyricsCredit, "Letras", Some("Las letras sincronizadas vienen de LRCLIB"), Ctl::Button("lrclib.net")),
                 ],
             ),
             Block::Group(
-                Some("Files"),
+                Some("Archivos"),
                 vec![
-                    item(Key::SettingsFile, "Settings file", Some("settings.json, the same settings as a file"), Ctl::Button("Open")),
-                    item(Key::DataFolder, "Data folder", Some("Tasks, the Shelf and your Focus history"), Ctl::Button("Open")),
+                    item(Key::SettingsFile, "Archivo de ajustes", Some("settings.json, los mismos ajustes como archivo"), Ctl::Button("Abrir")),
+                    item(Key::DataFolder, "Carpeta de datos", Some("Tareas, Archivos y tu historial de Focus"), Ctl::Button("Abrir")),
                 ],
             ),
         ],
@@ -1249,7 +1257,7 @@ fn draw_close(ui: &mut Ui, card: Rect, m: &mut Motion) -> bool {
 fn draw_sidebar(ui: &mut Ui, st: &mut AppState, side: Rect, section: Section, top: f32, m: &mut Motion) -> Option<Section> {
     let icon_c = Point::new(side.x + 20.0 + 12.0, side.y + top + 32.0);
     crate::oyen::app_icon(ui.c, icon_c, 24.0);
-    ui.c.text("Advanced settings", Rect::new(icon_c.x + 20.0, side.y + top + 20.0, side.w - 60.0, 24.0), &TextStyle::headline());
+    ui.c.text("Ajustes avanzados", Rect::new(icon_c.x + 20.0, side.y + top + 20.0, side.w - 60.0, 24.0), &TextStyle::headline());
     let list = sections(st);
     let about_at = side.bottom() - 12.0 - NAV_H;
     let row_y = |i: usize, s: Section| if s == Section::About { about_at } else { side.y + top + NAV_Y + i as f32 * (NAV_H + NAV_GAP) };
@@ -1582,8 +1590,8 @@ fn draw_version(ui: &mut Ui, st: &mut AppState, r: Rect, view: Rect, sf: &Surfac
     let clickable = visible(r, view).is_some_and(|v| v.h >= r.h - 0.5);
     let check = clickable.then(|| crate::pages::settings::check_slot(ui, st, head)).flatten();
     let right = check.map_or(head.right(), |b| b.x - 12.0);
-    ui.c.text("Oyenza Studio", Rect::new(tx, cy - 20.0, (right - tx).max(0.0), 22.0), &TextStyle::headline());
-    ui.c.text(&format!("Version {VERSION}"), Rect::new(tx, cy + 2.0, (right - tx).max(0.0), 17.0), &TextStyle::footnote().color(palette::TEXT_DIM));
+    ui.c.text("Dynamic Atrio", Rect::new(tx, cy - 20.0, (right - tx).max(0.0), 22.0), &TextStyle::headline());
+    ui.c.text(&format!("Versión {VERSION}"), Rect::new(tx, cy + 2.0, (right - tx).max(0.0), 17.0), &TextStyle::footnote().color(palette::TEXT_DIM));
     if let Some(b) = check {
         crate::pages::settings::draw_check(ui, st, b);
     }
@@ -1595,13 +1603,13 @@ fn draw_version(ui: &mut Ui, st: &mut AppState, r: Rect, view: Rect, sf: &Surfac
     // Windows with the Setup in: now or next start; otherwise its page (or the Mac's DMG).
     let mut buttons: Vec<(&str, Command, PillStyle)> = Vec::new();
     if st.update.ready {
-        buttons.push(("Install now", Command::Update, PillStyle::Primary(accent)));
-        let later = if st.update.next_start { "Set for next start" } else { "On next start" };
+        buttons.push(("Instalar ahora", Command::Update, PillStyle::Primary(accent)));
+        let later = if st.update.next_start { "Listo para el siguiente inicio" } else { "Al siguiente inicio" };
         buttons.push((later, Command::InstallOnNextStart, PillStyle::Utility));
     } else {
-        buttons.push(("Download", Command::Update, PillStyle::Primary(accent)));
+        buttons.push(("Descargar", Command::Update, PillStyle::Primary(accent)));
     }
-    buttons.push(("What's new", Command::OpenUrl(rel.notes.clone()), PillStyle::Utility));
+    buttons.push(("Novedades", Command::OpenUrl(rel.notes.clone()), PillStyle::Utility));
     let mut x = row.right();
     let by = row.center().y - PILL_SMALL / 2.0;
     let mut picked = None;
@@ -1624,7 +1632,7 @@ fn draw_version(ui: &mut Ui, st: &mut AppState, r: Rect, view: Rect, sf: &Surfac
     }
     let tw = (x - 12.0 - row.x).max(0.0);
     let cy = row.center().y;
-    crate::activities::text_with_dim(ui, "Update available", &rel.version, Rect::new(row.x, cy - 19.0, tw, 19.0), TextStyle::body().weight(Weight::Semibold));
+    crate::activities::text_with_dim(ui, "Actualización disponible", &rel.version, Rect::new(row.x, cy - 19.0, tw, 19.0), TextStyle::body().weight(Weight::Semibold));
     ui.c.text(&rel.headline, Rect::new(row.x, cy + 1.0, tw, 17.0), &TextStyle::footnote().color(palette::TEXT_DIM));
     if let Some(c) = picked {
         st.cmd(c);
@@ -1650,7 +1658,7 @@ fn theme_card(r: Rect, i: usize) -> Rect {
 /// on it as the theme draws it, the name and a line. The ring and the tick
 /// fade to the theme picked.
 fn draw_themes(ui: &mut Ui, st: &mut AppState, r: Rect, view: Rect, sf: &Surfaces, m: &mut Motion) {
-    ui.c.text("Theme", Rect::new(r.x + 2.0, r.y, r.w, GROUP_TITLE_H - 6.0), &TextStyle::footnote().weight(Weight::Semibold).color(palette::TEXT_DIM));
+    ui.c.text("Tema", Rect::new(r.x + 2.0, r.y, r.w, GROUP_TITLE_H - 6.0), &TextStyle::footnote().weight(Weight::Semibold).color(palette::TEXT_DIM));
     let accent = st.accent;
     let mut picked = None;
     for (i, (theme, name, line)) in THEMES.iter().enumerate() {
@@ -1749,25 +1757,21 @@ fn diorama_spot(screen: Rect, px: (u32, u32), scale: f32) -> Rect {
 fn draw_theme_preview(c: &mut Canvas, theme: Theme, screen: Rect) {
     c.clip(screen);
     c.fill_rrect(screen, 7.0, WALLPAPER);
-    c.fill_rrect(Rect::new(screen.x, screen.y + screen.h * 0.55, screen.w, screen.h), 7.0, Color::hex(0x56679C));
+    c.fill_rrect(Rect::new(screen.x, screen.y + screen.h * 0.55, screen.w, screen.h), 7.0, Color::hex(0x6F7D58));
     let cx = screen.center().x;
     let clock = TextStyle::caption().weight(Weight::Semibold).tabular().center();
     match theme {
-        Theme::Classic | Theme::Oyen | Theme::Glass => {
+        Theme::Classic | Theme::Oyen | Theme::Glass | Theme::AtrioDia | Theme::AtrioNoche => {
             let body = Rect::new(cx - 34.0, screen.y, 68.0, 20.0);
-            let (fill, border) = match theme {
-                Theme::Glass => (Color::white(0.30), Some(Color::white(0.45))),
-                _ => (palette::ISLAND, None),
+            let look = poni_core::look::of(theme);
+            let (fill, border, ink) = match theme {
+                Theme::Glass => (Color::white(0.30), Some(Color::white(0.45)), palette::TEXT),
+                Theme::Classic => (palette::ISLAND, None, palette::TEXT),
+                // Crema and the Atrio themes: their own ground and ink.
+                _ => (look.ground, Some(look.border), look.ink),
             };
             c.notch(body, 9.0, 5.0, fill, border);
-            if theme == Theme::Oyen {
-                // Oyen's eyes peek over the island's edge.
-                for dx in [-6.0, 6.0] {
-                    c.fill_rrect(Rect::from_center(Point::new(cx + dx, body.center().y), 5.0, 8.0), 2.5, palette::ORANGE);
-                }
-            } else {
-                c.text("10:08", body, &clock.color(palette::TEXT));
-            }
+            c.text("10:08", body, &clock.color(ink));
         }
         Theme::Pill => {
             let body = Rect::new(cx - 36.0, screen.y + THEME_FLOAT, 72.0, 20.0);
@@ -1945,6 +1949,7 @@ mod tests {
 
     #[test]
     fn caffeine_has_a_section_only_while_its_add_on_is_on() {
+        crate::state::with_upstream_features();
         assert!(!sections(&state()).contains(&Section::Caffeine));
         let mut st = with_caffeine();
         let list = sections(&st);
@@ -2063,17 +2068,17 @@ mod tests {
             Some(Ctl::Choice(names, _)) => names,
             _ => Vec::new(),
         };
-        assert!(!looks(&st).contains(&"Status"));
+        assert!(!looks(&st).contains(&"Estado"));
         st.settings.theme = Theme::Pill;
-        assert!(looks(&st).contains(&"Status"));
+        assert!(looks(&st).contains(&"Estado"));
         st.settings.theme = Theme::Oyen;
-        assert!(looks(&st).contains(&"Oyen"));
+        assert!(looks(&st).contains(&"Ojos"));
         // Diorama rests as its picture: with the time, alone, or hidden. It
         // draws its clock for a status bar picked in Pill, and the picture
         // alone for eyes picked elsewhere.
         st.settings.theme = Theme::Diorama;
         st.settings.idle_style = IdleStyle::Status;
-        assert_eq!(looks(&st), ["Clock", "Minimal", "Hidden"]);
+        assert_eq!(looks(&st), ["Reloj", "Mínima", "Oculta"]);
         assert_eq!(row(Section::Appearance, &st, Key::IdleLook).map(|i| i.ctl), Some(Ctl::Choice(looks(&st), Some(0))));
         st.settings.idle_style = IdleStyle::Eyes;
         assert_eq!(row(Section::Appearance, &st, Key::IdleLook).map(|i| i.ctl), Some(Ctl::Choice(looks(&st), Some(1))));
@@ -2097,12 +2102,14 @@ mod tests {
             Theme::Glass => 2,
             Theme::Pill => 3,
             Theme::Diorama => 4,
+            Theme::AtrioDia => 5,
+            Theme::AtrioNoche => 6,
         }
     }
 
     #[test]
     fn every_theme_has_a_card_in_the_pickers_order() {
-        assert_eq!(THEMES.map(|t| t.1), ["Classic", "Oyen", "Glass", "Pill", "Diorama"]);
+        assert_eq!(THEMES.map(|t| t.1), ["Clásico", "Crema", "Cristal", "Píldora", "Diorama", "Atrio día", "Atrio noche"]);
         for (i, (theme, name, line)) in THEMES.iter().enumerate() {
             assert_eq!(place(*theme), i, "{name}");
             assert!(!line.is_empty(), "{name} says what it is");
@@ -2114,10 +2121,11 @@ mod tests {
         // The content column: the card less the sidebar and the padding.
         let r = Rect::new(SIDEBAR_W + PAD, CONTENT_Y, CARD_W - SIDEBAR_W - 2.0 * PAD, block_h(&state(), &Block::Themes));
         let cards: Vec<Rect> = (0..THEMES.len()).map(|i| theme_card(r, i)).collect();
-        // Five themes: three, then two, the same size.
+        // Seven themes: three, three, then one, the same size.
         assert_eq!(cards.iter().filter(|c| c.y == cards[0].y).count(), 3);
-        assert_eq!(cards.iter().filter(|c| c.y == cards[3].y).count(), 2);
-        assert_eq!(r.h, GROUP_TITLE_H + 2.0 * THEME_CARD_H + THEME_GAP);
+        assert_eq!(cards.iter().filter(|c| c.y == cards[3].y).count(), 3);
+        assert_eq!(cards.iter().filter(|c| c.y == cards[6].y).count(), 1);
+        assert_eq!(r.h, GROUP_TITLE_H + 3.0 * THEME_CARD_H + 2.0 * THEME_GAP);
         for (i, c) in cards.iter().enumerate() {
             assert_eq!((c.w, c.h), (180.0, THEME_CARD_H), "card {i}");
             assert!(c.x >= r.x && c.right() <= r.right() && c.y >= r.y + GROUP_TITLE_H && c.bottom() <= r.bottom(), "card {i} leaves the block: {c:?}");
@@ -2136,16 +2144,17 @@ mod tests {
     }
 
     #[test]
-    fn appearance_fits_the_window_at_its_full_height_without_scrolling() {
+    fn appearance_scrolls_at_most_one_row_of_theme_cards() {
         let mut st = state();
         // In every theme: Pill's fifth idle look is one more choice in its
-        // row, not one more row.
+        // row, not one more row. Atrio's two themes add a third row of
+        // cards, so at full height the section scrolls by about that row.
         for (theme, _, _) in THEMES {
             st.settings.theme = theme;
             let content: f32 = blocks(Section::Appearance, &st).iter().map(|b| block_h(&st, b) + GROUP_GAP).sum();
             // What the card shows under its title, less the room the scroll
-            // keeps under the last block.
-            assert!(content + 16.0 <= CARD_H - CONTENT_Y - 1.0, "{theme:?}: {content}");
+            // keeps under the last block, plus one row of cards.
+            assert!(content + 16.0 <= CARD_H - CONTENT_Y - 1.0 + THEME_CARD_H + THEME_GAP, "{theme:?}: {content}");
         }
     }
 
@@ -2276,7 +2285,7 @@ mod tests {
 
     #[test]
     fn lyrics_timing_reads_as_earlier_or_later() {
-        assert_eq!(offset_text(0), "On time");
+        assert_eq!(offset_text(0), "A tiempo");
         assert_eq!(offset_text(300), "−0.3 s");
         assert_eq!(offset_text(-1200), "+1.2 s");
     }

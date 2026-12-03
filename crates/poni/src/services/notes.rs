@@ -47,7 +47,7 @@ use windows::Win32::Media::Audio::{eCapture, eConsole, eRender, EDataFlow, IMMDe
 #[cfg(windows)]
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
 
-pub(crate) const USER_AGENT: &str = concat!("OyenzaStudio/", env!("CARGO_PKG_VERSION"), " (+https://github.com/lucacadalora/oyenza-studio)");
+pub(crate) const USER_AGENT: &str = concat!("DynamicAtrio/", env!("CARGO_PKG_VERSION"));
 /// How long `start` waits for the devices to open.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
 /// How often the recording checks whether Windows' default devices changed.

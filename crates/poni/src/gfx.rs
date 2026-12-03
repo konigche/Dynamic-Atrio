@@ -822,14 +822,20 @@ fn pick_font_family(dwrite: &IDWriteFactory) -> Vec<u16> {
     wide("Segoe UI").into_iter().chain(Some(0)).collect()
 }
 
-/// Fonts shipped inside the exe: Outfit (SIL Open Font License 1.1, see
-/// `res/fonts/OFL.txt`), the Oyenza Studio website's typeface, in the four weights
-/// the island uses.
-const EMBEDDED_FONTS: [&[u8]; 4] = [
+/// Fonts shipped inside the exe, in the four weights the island uses:
+/// Outfit (SIL Open Font License 1.1, `res/fonts/OFL.txt`) for the Crema
+/// theme, and DM Sans (OFL 1.1, `res/fonts/OFL-DMSans.txt`), Atrio's own
+/// typeface, for the Atrio themes and the Settings window, cut to the Latin
+/// letters (about 45 KB a weight).
+const EMBEDDED_FONTS: [&[u8]; 8] = [
     include_bytes!("../res/fonts/Outfit-Regular.ttf"),
     include_bytes!("../res/fonts/Outfit-Medium.ttf"),
     include_bytes!("../res/fonts/Outfit-SemiBold.ttf"),
     include_bytes!("../res/fonts/Outfit-Bold.ttf"),
+    include_bytes!("../res/fonts/DMSans-Regular.ttf"),
+    include_bytes!("../res/fonts/DMSans-Medium.ttf"),
+    include_bytes!("../res/fonts/DMSans-SemiBold.ttf"),
+    include_bytes!("../res/fonts/DMSans-Bold.ttf"),
 ];
 
 /// A font collection of the embedded fonts (needs Windows 10 1703+). Letters

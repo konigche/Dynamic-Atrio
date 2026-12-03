@@ -49,6 +49,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Not exported by windows-rs 0.58's WindowsAndMessaging module.
+/// Off until Dynamic Atrio has its own update feed (see where `updater` starts).
+const UPDATES_ON: bool = false;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
 const TIMER_HOVER: usize = 1;
@@ -71,6 +73,8 @@ const DROP_PEEK_EVERY_S: f64 = 30.0;
 const HOTKEY_PEEK: i32 = 1;
 /// Alt+Shift+S pauses and resumes the Script page's reading from any app.
 const HOTKEY_SCRIPT: i32 = 2;
+/// Ctrl+Alt+H: hide the island completely, or bring it back (Dynamic Atrio).
+const HOTKEY_HIDE: i32 = 3;
 /// Record pressed: how long the Record page says "Opening the recorder"
 /// without word from it (a cold start of the recorder takes a few seconds).
 const REC_OPENING_S: f64 = 15.0;
@@ -112,13 +116,16 @@ pub fn main_entry() -> i32 {
         return services::frames::allow_main(args.get(i + 1).map_or("", String::as_str));
     }
     let selftest_dir = args.iter().position(|a| a == "--selftest").map(|i| args.get(i + 1).cloned().unwrap_or_else(|| "selftest-out".into()));
+    if selftest_dir.is_some() {
+        crate::state::upstream_features_for_selftest();
+    }
     if let Some(dir) = &selftest_dir {
         let home = std::path::Path::new(dir).join("home");
         let _ = std::fs::remove_dir_all(&home);
         std::env::set_var("PONI_HOME", &home);
     }
     crate::plog::init(paths::log_path());
-    pinfo!("Poni {} starting (args: {:?})", env!("CARGO_PKG_VERSION"), &args[1..]);
+    pinfo!("Dynamic Atrio {} starting (args: {:?})", env!("CARGO_PKG_VERSION"), &args[1..]);
     std::panic::set_hook(Box::new(|info| {
         perror!("panic: {info}");
     }));
@@ -127,7 +134,7 @@ pub fn main_entry() -> i32 {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     // Single instance (the self-test may run next to a normal instance).
-    let mutex_name = if selftest_dir.is_some() { w!("Local\\Poni.Island.SelfTest") } else { w!("Local\\Poni.Island") };
+    let mutex_name = if selftest_dir.is_some() { w!("Local\\DynamicAtrio.Island.SelfTest") } else { w!("Local\\DynamicAtrio.Island") };
     let _mutex = unsafe { CreateMutexW(None, true, mutex_name) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         pinfo!("another instance is running; exiting");
@@ -154,7 +161,7 @@ pub fn main_entry() -> i32 {
         }
     };
     unsafe { OleUninitialize() };
-    pinfo!("Poni exiting with code {code}");
+    pinfo!("Dynamic Atrio exiting with code {code}");
     code
 }
 
@@ -344,7 +351,7 @@ fn run_deferred(d: Deferred) {
             let Some((helper, items)) = with_app(|app| {
                 // Right-clicked on the open island (the tray's menu leaves it as it is).
                 app.menu_open = app.expanded && app.hovering;
-                (app.helper, tray::menu_items(&app.st.settings, app.st.pinned, &app.st.oyenza.link, crate::services::recorder::installed(), crate::updates::menu_line(&app.st, app.updater.is_some())))
+                (app.helper, tray::menu_items(&app.st.settings, app.st.pinned, app.user_hidden, &app.st.oyenza.link, crate::services::recorder::installed(), crate::updates::menu_line(&app.st, app.updater.is_some())))
             }) else {
                 return;
             };
@@ -446,6 +453,11 @@ pub struct App {
     capture_next: bool,
     capture_rect: RECT,
     fullscreen_hidden: bool,
+    /// Hidden completely by the person (tray or Ctrl+Alt+H): the island is
+    /// off the screen as for a full-screen app, until they bring it back.
+    user_hidden: bool,
+    /// Ctrl+Alt+H is ours.
+    hide_hotkey: bool,
     /// The last full-screen state reported, hidden or not.
     fullscreen_on: bool,
     /// Step aside: the app windows at the top edge of the island's monitor
@@ -708,6 +720,8 @@ impl App {
             capture_next: false,
             capture_rect: RECT::default(),
             fullscreen_hidden: false,
+            user_hidden: false,
+            hide_hotkey: false,
             fullscreen_on: false,
             top_windows: Vec::new(),
             raises_left: 0,
@@ -793,8 +807,15 @@ impl App {
                 self.notes_restore();
             }
             self.try_add_tray();
+            if self.selftest.is_none() {
+                self.set_hide_hotkey(true);
+            }
             services::power::register_session(self.helper);
-            if !crate::autostart::packaged() {
+            // Dynamic Atrio: the upstream update file names Oyenza Studio's
+            // releases, so following it would install Oyenza Studio over this
+            // copy. Updates stay off until Atrio serves Dynamic Atrio's own
+            // feed (phase 2); `UPDATES_ON` turns them back on then.
+            if UPDATES_ON && !crate::autostart::packaged() {
                 self.updater = Some(crate::updates::Updater::start(paths::data_dir().join("update.json"), &mut self.st, crate::updates::unix_now()));
                 self.schedule_update();
                 self.fetch_setup();
@@ -822,6 +843,7 @@ impl App {
         self.frames = None;
         self.set_peek_hotkey(false);
         self.set_script_hotkey(false);
+        self.set_hide_hotkey(false);
         self.glass.stop(self.hwnd, &mut self.gfx);
         if let Some(p) = self.phone.take() {
             p.stop();
@@ -1004,7 +1026,7 @@ impl App {
         if floats != self.laid_floating {
             self.layout_surface();
             let (w, h) = (self.surface.w, self.surface.h);
-            self.log_queue.push(format!("island {}; window {w}x{h}", if floats { "floats below the top edge" } else { "hangs from the top edge" }));
+            self.log_queue.push(format!("island {}; window {w}x{h}", if floats { "flota debajo del borde" } else { "cuelga del borde superior" }));
         }
     }
 
@@ -1503,6 +1525,10 @@ impl App {
                 self.request_frame();
                 Some(LRESULT(0))
             }
+            WM_HOTKEY if wp.0 == HOTKEY_HIDE as usize => {
+                self.toggle_user_hidden();
+                Some(LRESULT(0))
+            }
             WM_HOTKEY if wp.0 == HOTKEY_SCRIPT as usize => {
                 self.st.now = clock::mono();
                 pages::script::toggle(&mut self.st);
@@ -1862,12 +1888,12 @@ impl App {
     fn use_apple_music_token(&mut self) {
         let text = services::clipboard::read_text(self.hwnd).unwrap_or_default();
         let Some(token) = poni_core::applemusic::clean_user_token(&text) else {
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "No Apple Music token copied", "Copy media-user-token first", 6.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se copió un token de Apple Music", "Primero copia el media-user-token", 6.0, None);
             return;
         };
         if let Err(e) = services::secret::save(&paths::apple_music_token_path(), &token) {
             pwarn!("apple music: cannot save the token ({e})");
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "Couldn't save the token", "Details in poni.log", 5.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo guardar el token", "Detalles en poni.log", 5.0, None);
             return;
         }
         pinfo!("apple music: token saved");
@@ -1876,13 +1902,13 @@ impl App {
             s.apple_music_token_changed();
         }
         self.refetch_lyrics();
-        self.st.notify(Icon::Lyrics, palette::BLUE, "Checking the Apple Music token", "One moment", 4.0, None);
+        self.st.notify(Icon::Lyrics, palette::BLUE, "Revisando el token de Apple Music", "Un momento", 4.0, None);
     }
 
     fn forget_apple_music_token(&mut self) {
         if let Err(e) = services::secret::delete(&paths::apple_music_token_path()) {
             pwarn!("apple music: cannot remove the token ({e})");
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "Couldn't remove the token", "Details in poni.log", 5.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo quitar el token", "Detalles en poni.log", 5.0, None);
             return;
         }
         pinfo!("apple music: token removed");
@@ -1890,15 +1916,15 @@ impl App {
             s.apple_music_token_changed();
         }
         self.refetch_lyrics();
-        self.st.notify(Icon::Lyrics, palette::BLUE, "Apple Music lyrics off", "Lyrics from LRCLIB only", 4.0, None);
+        self.st.notify(Icon::Lyrics, palette::BLUE, "Letras de Apple Music apagadas", "Solo letras de LRCLIB", 4.0, None);
     }
 
     fn on_apple_music(&mut self, status: AppleMusicStatus) {
         let (color, title, subtitle) = match status {
-            AppleMusicStatus::Accepted => (palette::GREEN, "Apple Music lyrics on", "LRCLIB fills in the rest"),
-            AppleMusicStatus::Rejected => (palette::ORANGE, "Apple Music token not accepted", "Copy a fresh one from music.apple.com"),
-            AppleMusicStatus::Unreachable => (palette::ORANGE, "Can't reach Apple Music", "Token saved; trying again later"),
-            AppleMusicStatus::NoAccess => (palette::ORANGE, "No lyrics from Apple Music", "They need an Apple Music subscription"),
+            AppleMusicStatus::Accepted => (palette::GREEN, "Letras de Apple Music activadas", "LRCLIB completa el resto"),
+            AppleMusicStatus::Rejected => (palette::ORANGE, "Token de Apple Music no aceptado", "Copia uno nuevo de music.apple.com"),
+            AppleMusicStatus::Unreachable => (palette::ORANGE, "No se puede llegar a Apple Music", "Token guardado; se reintentará después"),
+            AppleMusicStatus::NoAccess => (palette::ORANGE, "Sin letras de Apple Music", "Necesitan suscripción a Apple Music"),
         };
         self.st.notify(Icon::Lyrics, color, title, subtitle, 6.0, None);
     }
@@ -2399,6 +2425,7 @@ impl App {
             ToggleGamePeek => s.game_peek = !s.game_peek,
             ToggleSounds => s.sounds = !s.sounds,
             TogglePinned => self.st.pinned = !self.st.pinned,
+            ToggleHidden => self.toggle_user_hidden(),
             CentreIsland => s.island_x = None,
             RecordScreen => crate::services::recorder::record_screen(self.hwnd),
             ShowSettings => self.show_settings(&mut Vec::new()),
@@ -2438,7 +2465,7 @@ impl App {
                     }
                     Err(e) => {
                         pwarn!("settings.json not reloaded: {e}");
-                        self.st.notify(crate::icons::Icon::Sliders, palette::ORANGE, "Settings not reloaded", "settings.json has an error; see poni.log", 5.0, None);
+                        self.st.notify(crate::icons::Icon::Sliders, palette::ORANGE, "Ajustes sin recargar", "settings.json tiene un error; revisa poni.log", 5.0, None);
                     }
                 }
             }
@@ -2997,7 +3024,7 @@ impl App {
     /// (peeks only), or once Alt+Shift+F hid it. Then nothing covers the game,
     /// and Windows sends its frames straight to the screen.
     fn fullscreen_hides(&self, now: f64) -> bool {
-        self.fullscreen_on && (self.st.settings.hide_in_fullscreen || (self.st.game.active && self.readout_away(now)))
+        self.user_hidden || self.fullscreen_on && (self.st.settings.hide_in_fullscreen || (self.st.game.active && self.readout_away(now)))
     }
 
     /// Show over games: the readout is off the screen. It stays unless the
@@ -3101,6 +3128,34 @@ impl App {
                 self.peek_hotkey = false;
             }
         }
+    }
+
+    /// Ctrl+Alt+H hides the island completely or brings it back, from any app.
+    fn set_hide_hotkey(&mut self, on: bool) {
+        if on == self.hide_hotkey {
+            return;
+        }
+        unsafe {
+            if on {
+                match RegisterHotKey(self.helper, HOTKEY_HIDE, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'H')) {
+                    Ok(()) => self.hide_hotkey = true,
+                    Err(e) => pwarn!("hide: Ctrl+Alt+H is taken ({e})"),
+                }
+            } else {
+                let _ = UnregisterHotKey(self.helper, HOTKEY_HIDE);
+                self.hide_hotkey = false;
+            }
+        }
+    }
+
+    /// Hide the island completely, or bring it back. Hidden, it goes off the
+    /// screen the way it does for a full-screen app (`apply_fullscreen`), so
+    /// it draws nothing and its notices wait until it is back.
+    fn toggle_user_hidden(&mut self) {
+        self.user_hidden = !self.user_hidden;
+        pinfo!("island {} by the person", if self.user_hidden { "hidden" } else { "shown" });
+        self.apply_fullscreen(clock::mono());
+        self.request_frame();
     }
 
     /// Alt+Shift+S belongs to Poni only while the Script page can read.
@@ -4628,7 +4683,7 @@ impl App {
                 if let Some(last) = &self.st.notes.last {
                     let md = poni_core::notes::markdown(&last.notes, &last.started, false);
                     services::clipboard::set_text(self.hwnd, &md);
-                    self.st.ui.notes_note = Some(("Copied".into(), now + 2.0));
+                    self.st.ui.notes_note = Some(("Copiado".into(), now + 2.0));
                 }
             }
         }
@@ -4852,7 +4907,7 @@ impl App {
                     let text = services::clipboard::read_text(self.hwnd).map(|t| poni_core::script::clean(&t)).filter(|t| !t.is_empty());
                     match text {
                         Some(text) => pages::script::set_text(&mut self.st, text),
-                        None => pages::script::note(&mut self.st, "Copy your script first"),
+                        None => pages::script::note(&mut self.st, "Primero copia tu guion"),
                     }
                 }
                 Command::SaveSettings => {
@@ -5016,7 +5071,7 @@ impl App {
                         if accept {
                             pd.transfer = Some(PhoneTransfer { id, from: a.from, file: 0, files: a.files.len(), done: 0, total: a.total });
                         } else {
-                            pd.outcome = Some((format!("Declined {} from {}", files_label(a.files.len()), a.from), false, until));
+                            pd.outcome = Some((format!("Rechazado {} de {}", files_label(a.files.len()), a.from), false, until));
                         }
                     }
                 }
@@ -5137,14 +5192,14 @@ impl App {
                 self.st.save();
                 pinfo!("phone drop: {} from {from}", files_label(n));
                 if !self.expanded {
-                    self.st.notify(Icon::Phone, palette::GREEN, title, "Open the Shelf to see them", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
+                    self.st.notify(Icon::Phone, palette::GREEN, title, "Abre Archivos para verlos", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
                 }
                 self.st.chime();
                 self.maybe_schedule_collapse();
             }
             PhoneEvent::Failed { from, reason, detail, .. } => {
                 pd.transfer = None;
-                pd.outcome = Some((format!("Nothing kept from {from}. {reason}."), false, until));
+                pd.outcome = Some((format!("No se guardó nada de {from}. {reason}."), false, until));
                 pwarn!("phone drop: transfer from {from} failed: {reason} {detail}");
                 self.maybe_schedule_collapse();
             }
@@ -5203,7 +5258,7 @@ impl App {
                     pinfo!("pair drop: removed a paired phone");
                     if let Some(pd) = self.st.phone.as_mut() {
                         pd.outcome = Some((format!("{} can't send to this PC any more", p.name), false, now + pages::shelf::PHONE_OUTCOME_S));
-                        pd.outcome_line = Some("Pair it again any time from Pair a phone.".into());
+                        pd.outcome_line = Some("Vincúlalo otra vez cuando quieras desde Vincular un celular.".into());
                     }
                 }
             }
@@ -5237,11 +5292,11 @@ impl App {
                 if let Some(pd) = self.st.phone.as_mut() {
                     pd.view = PhoneView::Lan;
                     pd.outcome = Some((format!("{name} is paired"), true, until));
-                    pd.outcome_line = Some("It can now send from any network, even with this panel closed.".into());
+                    pd.outcome_line = Some("Ya puede enviar desde cualquier red, aun con este panel cerrado.".into());
                 }
                 if !self.hovering {
                     // The island closes now that nothing waits: say it on the pill.
-                    self.st.notify(Icon::Phone, palette::GREEN, format!("{name} is paired"), "It can send from any network now", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
+                    self.st.notify(Icon::Phone, palette::GREEN, format!("{name} is paired"), "Ya puede enviar desde cualquier red", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
                 }
                 self.st.chime();
                 self.maybe_schedule_collapse();
@@ -5250,7 +5305,7 @@ impl App {
                 PeerEvent::Hello { .. } => pinfo!("pair drop: a paired phone connected"),
                 PeerEvent::Progress { files, done: 0, .. } => {
                     if !self.expanded {
-                        self.st.notify(Icon::Phone, palette::GREEN, format!("{phone} is sending {}", files_label(files)), "They go straight onto the Shelf", 4.0, None);
+                        self.st.notify(Icon::Phone, palette::GREEN, format!("{phone} is sending {}", files_label(files)), "Van directo a Archivos", 4.0, None);
                     }
                 }
                 PeerEvent::Progress { .. } => {}
@@ -5269,7 +5324,7 @@ impl App {
                         pd.outcome_line = None;
                     }
                     if !self.expanded {
-                        self.st.notify(Icon::Phone, palette::GREEN, title, "Open the Shelf to see them", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
+                        self.st.notify(Icon::Phone, palette::GREEN, title, "Abre Archivos para verlos", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
                     }
                     self.st.chime();
                     self.maybe_schedule_collapse();
@@ -5277,9 +5332,9 @@ impl App {
                 PeerEvent::Failed { reason, detail } => {
                     pwarn!("pair drop: a send from a paired phone failed: {reason} {detail}");
                     if !self.expanded {
-                        self.st.notify(Icon::Phone, palette::TEXT, format!("Nothing kept from {phone}"), format!("{reason}."), 6.0, None);
+                        self.st.notify(Icon::Phone, palette::TEXT, format!("No se guardó nada de {phone}"), format!("{reason}."), 6.0, None);
                     } else if let Some(pd) = self.st.phone.as_mut() {
-                        pd.outcome = Some((format!("Nothing kept from {phone}. {reason}."), false, until));
+                        pd.outcome = Some((format!("No se guardó nada de {phone}. {reason}."), false, until));
                         pd.outcome_line = None;
                     }
                 }

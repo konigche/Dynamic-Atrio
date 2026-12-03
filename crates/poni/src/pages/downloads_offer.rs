@@ -54,7 +54,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, r: Rect) -> f32 {
 
     let x = badge.x + BADGE / 2.0 + 10.0;
     let w = (video.x - 12.0 - x).max(0.0);
-    ui.c.text("Download copied link", Rect::new(x, chip.y + 5.0, w, 18.0), &TextStyle::body().weight(Weight::Semibold));
+    ui.c.text("Descargar enlace copiado", Rect::new(x, chip.y + 5.0, w, 18.0), &TextStyle::body().weight(Weight::Semibold));
     ui.c.text(&host(&link), Rect::new(x, chip.y + 23.0, w, 16.0), &TextStyle::footnote().color(palette::TEXT_DIM));
 
     if let Some(mode) = start {

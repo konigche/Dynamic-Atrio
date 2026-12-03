@@ -234,7 +234,7 @@ impl Server {
         for id in idle {
             if let Some(t) = st.transfers.remove(&id) {
                 let _ = fs::remove_dir_all(&t.staging);
-                (self.shared.sink)(Event::Failed { id, from: t.from, reason: "Phone drop was closed".into(), detail: String::new() });
+                (self.shared.sink)(Event::Failed { id, from: t.from, reason: "El envío desde el celular se cerró".into(), detail: String::new() });
             }
         }
     }
@@ -438,7 +438,7 @@ fn serve_ask(shared: &Shared, w: &mut TcpStream, head: &Head, rest: Vec<u8>, fro
             let _ = fs::remove_dir_all(&staging);
             if let Err(e) = fs::create_dir_all(&staging) {
                 drop(st);
-                (shared.sink)(Event::Failed { id, from: ask.from, reason: "Couldn't make a folder for the files".into(), detail: e.to_string() });
+                (shared.sink)(Event::Failed { id, from: ask.from, reason: "No se pudo crear una carpeta para los archivos".into(), detail: e.to_string() });
                 return reply(w, false, json!({ "why": "pc-error" }));
             }
             let total = ask.total();
@@ -481,7 +481,7 @@ fn drop_stale_transfers(shared: &Shared, st: &mut State) {
     for id in stale {
         if let Some(t) = st.transfers.remove(&id) {
             let _ = fs::remove_dir_all(&t.staging);
-            (shared.sink)(Event::Failed { id, from: t.from, reason: "The phone stopped sending".into(), detail: String::new() });
+            (shared.sink)(Event::Failed { id, from: t.from, reason: "El celular dejó de enviar".into(), detail: String::new() });
         }
     }
 }
@@ -529,7 +529,7 @@ fn serve_upload(shared: &Shared, w: &mut TcpStream, head: &Head, rest: Vec<u8>, 
     match write_file(shared, w, rest, &path, len, id, n, files) {
         Ok(()) => {}
         Err(e) => {
-            let reason = if shared.stop.load(Ordering::SeqCst) { "Phone drop was closed" } else { "The connection dropped" };
+            let reason = if shared.stop.load(Ordering::SeqCst) { "El envío desde el celular se cerró" } else { "The connection dropped" };
             fail_transfer(shared, id, reason, e.to_string());
             return reply(w, false, json!({ "why": "failed" }));
         }

@@ -385,10 +385,12 @@ mod tests {
     const SAMPLE: &str = include_str!("../../../poni-core/data/update-sample.json");
 
     #[test]
-    fn a_signed_file_is_believed() {
-        let r = believe(SAMPLE).expect("the sample's signature checks out");
-        assert_eq!((r.version.as_str(), r.headline.as_str()), ("0.2.3", "Sing along from the closed island"));
-        assert_eq!(r.windows.as_ref().map(|d| d.size), Some(2457657));
+    fn an_oyenza_studio_release_is_not_believed() {
+        // The sample is a real Oyenza Studio file with a good signature, but
+        // its notes are on Oyenza's repository, not Dynamic Atrio's: this copy
+        // never takes their release.
+        let err = believe(SAMPLE).unwrap_err();
+        assert!(err.contains("release page"), "{err}");
     }
 
     #[test]

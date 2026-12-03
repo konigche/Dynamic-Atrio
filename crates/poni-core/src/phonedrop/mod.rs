@@ -38,15 +38,15 @@ pub fn device_label(user_agent: &str) -> &'static str {
         "iPad"
     } else if ua.contains("android") {
         if ua.contains("mobile") {
-            "Android phone"
+            "Celular Android"
         } else {
-            "Android tablet"
+            "Tableta Android"
         }
     } else if ua.contains("macintosh") {
         // iPads ask for the desktop site by default and say "Macintosh".
-        "iPad or Mac"
+        "iPad o Mac"
     } else if ua.contains("windows") {
-        "Windows PC"
+        "PC con Windows"
     } else {
         "Phone"
     }
@@ -81,9 +81,9 @@ mod tests {
         let iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1";
         assert_eq!(device_label(iphone), "iPhone");
         let pixel = "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
-        assert_eq!(device_label(pixel), "Android phone");
-        assert_eq!(device_label("Mozilla/5.0 (Linux; Android 16; SM-X910) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"), "Android tablet");
-        assert_eq!(device_label("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"), "iPad or Mac");
+        assert_eq!(device_label(pixel), "Celular Android");
+        assert_eq!(device_label("Mozilla/5.0 (Linux; Android 16; SM-X910) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"), "Tableta Android");
+        assert_eq!(device_label("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"), "iPad o Mac");
         assert_eq!(device_label("curl/8.9"), "Phone");
     }
 

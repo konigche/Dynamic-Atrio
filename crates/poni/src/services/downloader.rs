@@ -63,7 +63,7 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(125);
 /// yt-dlp's lines are a few hundred bytes; this only bounds a runaway one.
 const LINE_MAX: usize = 64 * 1024;
 /// What the page shows when yt-dlp couldn't start (the log says why).
-const NOT_STARTED: &str = "yt-dlp couldn't start. Try switching the Downloader off and on.";
+const NOT_STARTED: &str = "yt-dlp no pudo iniciar. Apaga y prende el Descargador.";
 
 pub struct DownloaderService {
     sink: EventSink,

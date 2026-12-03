@@ -171,7 +171,7 @@ impl Jobs {
     /// unfinished failed: without the finished file's path there is nothing
     /// to open, even after a clean exit.
     pub fn ended(&mut self, id: u64, ok: bool) {
-        let why = if ok { "It stopped without a file" } else { "The download stopped" };
+        let why = if ok { "Se detuvo sin archivo" } else { "La descarga se detuvo" };
         self.end(id, State::Failed(why.to_string()));
     }
 
@@ -279,16 +279,16 @@ pub fn percent(fraction: f32) -> u32 {
 }
 
 /// The line under a job on the Downloads page: "12 MB of 45 MB · 2.1 MB/s ·
-/// 14 s left", "Joining picture and sound", "Done · 45 MB", the failure...
+/// 14 s left", "Joining picture and sound", "Listo · 45 MB", the failure...
 pub fn line(job: &Job) -> String {
     match &job.state {
-        State::Queued => "Waiting".to_string(),
-        State::Starting => "Starting".to_string(),
-        State::Solving => "Solving YouTube's puzzle".to_string(),
+        State::Queued => "En espera".to_string(),
+        State::Starting => "Iniciando".to_string(),
+        State::Solving => "Resolviendo el reto de YouTube".to_string(),
         State::Downloading { done, total, speed, eta_s } => {
             let mut bits = vec![match total {
                 Some(total) => format!("{} of {}", fmt_bytes(*done), fmt_bytes(*total)),
-                None if *done == 0 => "Downloading".to_string(),
+                None if *done == 0 => "Descargando".to_string(),
                 None => fmt_bytes(*done),
             }];
             // Under a byte a second reads as nothing.
@@ -300,13 +300,13 @@ pub fn line(job: &Job) -> String {
             }
             bits.join(" · ")
         }
-        State::Finishing(Stage::Merging) => "Joining picture and sound".to_string(),
-        State::Finishing(Stage::Converting) => "Converting".to_string(),
-        State::Finishing(Stage::Fixing) => "Finishing".to_string(),
-        State::Done { size: 0, .. } => "Done".to_string(),
-        State::Done { size, .. } => format!("Done · {}", fmt_bytes(*size)),
+        State::Finishing(Stage::Merging) => "Uniendo imagen y sonido".to_string(),
+        State::Finishing(Stage::Converting) => "Convirtiendo".to_string(),
+        State::Finishing(Stage::Fixing) => "Terminando".to_string(),
+        State::Done { size: 0, .. } => "Listo".to_string(),
+        State::Done { size, .. } => format!("Listo · {}", fmt_bytes(*size)),
         State::Failed(why) => why.clone(),
-        State::Stopped => "Stopped".to_string(),
+        State::Stopped => "Detenido".to_string(),
     }
 }
 
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(ids(&jobs), [3, 2, 1], "newest first");
         let first = jobs.get(1).unwrap();
         assert_eq!((first.url.as_str(), first.mode, first.added, first.title.as_deref()), (SPRITE_FRIGHT, Mode::Video, 100, None));
-        assert!(jobs.list.iter().all(|j| j.state == State::Queued && line(j) == "Waiting"));
+        assert!(jobs.list.iter().all(|j| j.state == State::Queued && line(j) == "En espera"));
         assert!(jobs.busy() && jobs.running() == 0);
 
         assert_eq!(jobs.to_start(), [1, 2], "the oldest two");
@@ -406,7 +406,7 @@ mod tests {
         assert_eq!(jobs.to_start(), [2]);
         jobs.starting(2);
         assert_eq!((jobs.running(), jobs.to_start()), (2, vec![]));
-        assert_eq!(line_of(&jobs, 1), "Starting");
+        assert_eq!(line_of(&jobs, 1), "Iniciando");
         jobs.apply(1, Line::Done { path: "C:\\Users\\Luca\\Downloads\\Sprite Fright.mp4".into() });
         assert_eq!(jobs.to_start(), [3], "a place came free");
         jobs.starting(3);
@@ -446,7 +446,7 @@ mod tests {
         let id = jobs.add(BUNNY_ON_YOUTUBE.into(), Mode::Video, 0);
         jobs.starting(id);
         jobs.apply(id, Line::Solving);
-        assert_eq!(line_of(&jobs, id), "Solving YouTube's puzzle");
+        assert_eq!(line_of(&jobs, id), "Resolviendo el reto de YouTube");
         assert_eq!((jobs.running(), jobs.progress(id)), (1, None), "it runs, with no bar yet");
         // Solved: its title, then its bytes.
         jobs.apply(id, info("Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film"));
@@ -468,16 +468,16 @@ mod tests {
     fn lines_say_where_a_download_stands() {
         let job = |state| Job { id: 1, url: SPRITE_FRIGHT.into(), mode: Mode::Video, title: None, site: None, thumbnail: None, state, added: 0 };
         let at = |done, total, speed, eta_s| line(&job(State::Downloading { done, total, speed, eta_s }));
-        assert_eq!(line(&job(State::Queued)), "Waiting");
-        assert_eq!(line(&job(State::Starting)), "Starting");
-        assert_eq!(line(&job(State::Solving)), "Solving YouTube's puzzle");
+        assert_eq!(line(&job(State::Queued)), "En espera");
+        assert_eq!(line(&job(State::Starting)), "Iniciando");
+        assert_eq!(line(&job(State::Solving)), "Resolviendo el reto de YouTube");
         assert_eq!(at(12_300_000, Some(45_000_000), Some(2_100_000.0), Some(14)), "12 MB of 45 MB · 2.1 MB/s · 14 s left");
         assert_eq!(at(820_400, Some(4_120_000), Some(850_000.0), Some(200)), "820 KB of 4.1 MB · 850 KB/s · 3 min left");
         assert_eq!(at(1_260_000_000, Some(4_000_000_000), Some(512.0), Some(3_900)), "1.3 GB of 4.0 GB · 512 bytes/s · 1 h 5 min left");
         assert_eq!(at(0, Some(45_000_000), None, None), "0 bytes of 45 MB");
         // The size not known (yet).
         assert_eq!(at(4_120_000, None, Some(2_100_000.0), None), "4.1 MB · 2.1 MB/s");
-        assert_eq!(at(0, None, None, None), "Downloading");
+        assert_eq!(at(0, None, None, None), "Descargando");
         assert_eq!(at(1, None, Some(0.4), None), "1 byte", "under a byte a second: no speed");
         // Time left.
         assert_eq!(at(1, Some(2), None, Some(0)), "1 byte of 2 bytes · 0 s left");
@@ -487,13 +487,13 @@ mod tests {
         assert_eq!(at(1, Some(2), None, Some(3_600)), "1 byte of 2 bytes · 1 h left");
         assert_eq!(at(1, Some(2), None, Some(93_780)), "1 byte of 2 bytes · 26 h 3 min left");
 
-        assert_eq!(line(&job(State::Finishing(Stage::Merging))), "Joining picture and sound");
-        assert_eq!(line(&job(State::Finishing(Stage::Converting))), "Converting");
-        assert_eq!(line(&job(State::Finishing(Stage::Fixing))), "Finishing");
-        assert_eq!(line(&job(State::Done { path: "C:\\x.mp4".into(), size: 45_000_000 })), "Done · 45 MB");
-        assert_eq!(line(&job(State::Done { path: "C:\\x.mp4".into(), size: 0 })), "Done", "the size not read yet");
+        assert_eq!(line(&job(State::Finishing(Stage::Merging))), "Uniendo imagen y sonido");
+        assert_eq!(line(&job(State::Finishing(Stage::Converting))), "Convirtiendo");
+        assert_eq!(line(&job(State::Finishing(Stage::Fixing))), "Terminando");
+        assert_eq!(line(&job(State::Done { path: "C:\\x.mp4".into(), size: 45_000_000 })), "Listo · 45 MB");
+        assert_eq!(line(&job(State::Done { path: "C:\\x.mp4".into(), size: 0 })), "Listo", "the size not read yet");
         assert_eq!(line(&job(State::Failed("This video is private".into()))), "This video is private");
-        assert_eq!(line(&job(State::Stopped)), "Stopped");
+        assert_eq!(line(&job(State::Stopped)), "Detenido");
     }
 
     #[test]
@@ -517,10 +517,10 @@ mod tests {
         assert_eq!(line_of(&jobs, id), "40 MB of 40 MB");
         jobs.apply(id, Line::Stage(Stage::Merging));
         assert_eq!(jobs.get(id).unwrap().state, State::Finishing(Stage::Merging));
-        assert_eq!(line_of(&jobs, id), "Joining picture and sound");
+        assert_eq!(line_of(&jobs, id), "Uniendo imagen y sonido");
         assert_eq!(jobs.progress(id), Some(1.0));
         jobs.apply(id, Line::Stage(Stage::Fixing));
-        assert_eq!(line_of(&jobs, id), "Finishing");
+        assert_eq!(line_of(&jobs, id), "Terminando");
     }
 
     #[test]
@@ -562,7 +562,7 @@ mod tests {
         let id = jobs.add(FLICKERMOOD.into(), Mode::Audio, 0);
         jobs.starting(id);
         jobs.apply(id, bytes(0, None));
-        assert_eq!(line_of(&jobs, id), "Downloading");
+        assert_eq!(line_of(&jobs, id), "Descargando");
         jobs.apply(id, Line::Progress { done: 4_120_000, total: None, speed: Some(2_100_000.0), eta_s: None });
         assert_eq!(line_of(&jobs, id), "4.1 MB · 2.1 MB/s");
         assert_eq!(jobs.progress(id), None);
@@ -575,7 +575,7 @@ mod tests {
         assert_eq!(line_of(&jobs, id), "5.0 MB of 5.0 MB");
         assert_eq!(jobs.progress(id), Some(1.0));
         jobs.apply(id, Line::Stage(Stage::Converting));
-        assert_eq!(line_of(&jobs, id), "Converting");
+        assert_eq!(line_of(&jobs, id), "Convirtiendo");
     }
 
     #[test]
@@ -586,9 +586,9 @@ mod tests {
         jobs.apply(id, bytes(45_000_000, Some(45_000_000)));
         jobs.apply(id, Line::Done { path: "C:\\Users\\Luca\\Downloads\\Sprite Fright.mp4".into() });
         assert_eq!(jobs.get(id).unwrap().state, State::Done { path: "C:\\Users\\Luca\\Downloads\\Sprite Fright.mp4".into(), size: 0 });
-        assert_eq!(line_of(&jobs, id), "Done");
+        assert_eq!(line_of(&jobs, id), "Listo");
         jobs.set_size(id, 47_900_000);
-        assert_eq!(line_of(&jobs, id), "Done · 48 MB");
+        assert_eq!(line_of(&jobs, id), "Listo · 48 MB");
         assert_eq!((jobs.progress(id), jobs.running(), jobs.busy()), (None, 0, false));
         // yt-dlp's exit after it, and anything it still says, change nothing.
         jobs.ended(id, true);
@@ -597,7 +597,7 @@ mod tests {
         jobs.apply(id, Line::Done { path: "C:\\elsewhere.mp4".into() });
         jobs.apply(id, Line::Failed(Problem::Other("unable to write the thumbnail".into())));
         jobs.stop(id);
-        assert_eq!(line_of(&jobs, id), "Done · 48 MB");
+        assert_eq!(line_of(&jobs, id), "Listo · 48 MB");
         // Only a finished download has a file to measure.
         let other = jobs.add(BUNNY.into(), Mode::Video, 0);
         jobs.set_size(other, 1);
@@ -613,16 +613,16 @@ mod tests {
         jobs.starting(crashed);
         jobs.apply(clean, Line::Stage(Stage::Merging));
         jobs.ended(clean, true);
-        assert_eq!(line_of(&jobs, clean), "It stopped without a file", "exit code 0, but no file");
+        assert_eq!(line_of(&jobs, clean), "Se detuvo sin archivo", "exit code 0, but no file");
         jobs.apply(crashed, bytes(1_000_000, Some(2_000_000)));
         jobs.ended(crashed, false);
-        assert_eq!(jobs.get(crashed).unwrap().state, State::Failed("The download stopped".into()));
+        assert_eq!(jobs.get(crashed).unwrap().state, State::Failed("La descarga se detuvo".into()));
         assert_eq!(jobs.progress(crashed), None);
         // Ending twice keeps the first reason.
         jobs.ended(clean, false);
-        assert_eq!(line_of(&jobs, clean), "It stopped without a file");
+        assert_eq!(line_of(&jobs, clean), "Se detuvo sin archivo");
         jobs.ended(queued, false);
-        assert_eq!(line_of(&jobs, queued), "The download stopped");
+        assert_eq!(line_of(&jobs, queued), "La descarga se detuvo");
         jobs.ended(42, true);
         assert!(!jobs.busy() && jobs.pill().is_none() && jobs.parts.is_empty());
     }
@@ -650,7 +650,7 @@ mod tests {
         jobs.starting(running);
         jobs.apply(running, bytes(5_000_000, Some(10_000_000)));
         jobs.stop(running);
-        assert_eq!(line_of(&jobs, running), "Stopped");
+        assert_eq!(line_of(&jobs, running), "Detenido");
         // Cancel: the queued one never started, so it leaves the list.
         jobs.stop(queued);
         assert_eq!(ids(&jobs), [running]);

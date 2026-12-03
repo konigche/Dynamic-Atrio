@@ -1,20 +1,21 @@
-; Oyenza Studio installer (NSIS 3). Per-user install, no admin rights needed.
+﻿; Dynamic Atrio installer (NSIS 3). Per-user install, no admin rights needed.
 ;
-; The name shown to people is "Oyenza Studio" (the 0.1.x versions from 0.1.2 on said "Oyen Poni"); the install folder,
-; the uninstall key, the Run value and poni.exe keep the name "Poni", so older installs upgrade in place.
+; Its own names everywhere ("DynamicAtrio" folder, uninstall key, Run value and
+; window class), so it never touches an Oyenza Studio install. poni.exe keeps
+; upstream's file name to keep merges easy.
 ;
 ; Build (Linux/macOS/Windows with makensis):
 ;   makensis -DEXE=/abs/path/poni.exe -DOUTDIR=/abs/path/dist installer/poni.nsi
 ; tools/package.sh does this for you.
 
-; Native 64-bit installer (Poni itself is x64-only).
+; Native 64-bit installer (the app itself is x64-only).
 Target amd64-unicode
 SetCompressor /SOLID lzma
 
-!define APPNAME "Oyenza Studio"
-!define VERSION "0.2.31"
-!define PUBLISHER "Jatevo Labs"
-!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Poni"
+!define APPNAME "Dynamic Atrio"
+!define VERSION "0.1.0"
+!define PUBLISHER "RA Studio"
+!define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DynamicAtrio"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 
 !ifndef EXE
@@ -25,16 +26,16 @@ SetCompressor /SOLID lzma
 !endif
 
 Name "${APPNAME}"
-OutFile "${OUTDIR}/Oyenza-Studio-Setup-${VERSION}.exe"
+OutFile "${OUTDIR}/Dynamic-Atrio-Setup-${VERSION}.exe"
 RequestExecutionLevel user
-InstallDir "$LOCALAPPDATA\Programs\Poni"
-InstallDirRegKey HKCU "Software\Poni" "InstallDir"
+InstallDir "$LOCALAPPDATA\Programs\DynamicAtrio"
+InstallDirRegKey HKCU "Software\DynamicAtrio" "InstallDir"
 BrandingText "${APPNAME} ${VERSION}"
 
-VIProductVersion "0.2.31.0"
+VIProductVersion "0.1.0.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
-VIAddVersionKey "FileDescription" "Oyenza Studio installer"
+VIAddVersionKey "FileDescription" "Instalador de Dynamic Atrio"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}"
@@ -45,10 +46,10 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}"
 !include "FileFunc.nsh"
 !include "Sections.nsh"
 
-; Ask a running Poni to quit (it saves its data on WM_CLOSE), wait up to 3 s,
+; Ask a running copy to quit (it saves its data on WM_CLOSE), wait up to 3 s,
 ; then force-close with the fully qualified system taskkill.
 !macro StopPoni
-  FindWindow $0 "Poni.Island"
+  FindWindow $0 "DynamicAtrio.Island"
   ${If} $0 <> 0
     SendMessage $0 ${WM_CLOSE} 0 0 /TIMEOUT=2000
     StrCpy $1 0
@@ -57,7 +58,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}"
         ${Break}
       ${EndIf}
       Sleep 100
-      FindWindow $0 "Poni.Island"
+      FindWindow $0 "DynamicAtrio.Island"
       IntOp $1 $1 + 1
     ${Loop}
   ${EndIf}
@@ -66,7 +67,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}"
 !macroend
 !define MUI_ICON "../crates/poni/res/poni.ico"
 !define MUI_UNICON "../crates/poni/res/poni.ico"
-; Oyen hanging from the island on the welcome and finish pages, Poni's logo in the header (tools/make_brand.py).
+; Atrio's mark on the welcome and finish pages and in the header (tools/make_installer_art.py).
 !define MUI_WELCOMEFINISHPAGE_BITMAP "art/nsis-welcome.bmp"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_RIGHT
@@ -74,9 +75,9 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\poni.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Launch Oyenza Studio now"
-!define MUI_WELCOMEPAGE_TITLE "Welcome to Oyenza Studio"
-!define MUI_WELCOMEPAGE_TEXT "Oyenza Studio puts a living notch at the top of your screen: music with synced lyrics, your day, a focus timer, your steps, a file shelf, tasks and more.$\r$\n$\r$\nIt installs just for you and doesn't need administrator rights."
+!define MUI_FINISHPAGE_RUN_TEXT "Abrir Dynamic Atrio ahora"
+!define MUI_WELCOMEPAGE_TITLE "Te damos la bienvenida a Dynamic Atrio"
+!define MUI_WELCOMEPAGE_TEXT "Dynamic Atrio pone una isla viva arriba de tu pantalla: música con letras, tu día, enfoque, archivos, tareas y más, conectada con Atrio.$\r$\n$\r$\nSe instala solo para ti y no necesita permisos de administrador."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -84,9 +85,9 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Spanish"
 
-Section "Oyenza Studio" SecMain
+Section "Dynamic Atrio" SecMain
   SectionIn RO
   ; Close a running copy so the exe can be replaced.
   !insertmacro StopPoni
@@ -95,11 +96,8 @@ Section "Oyenza Studio" SecMain
   ; The licenses of what poni.exe is built from (mecab-ipadic asks for its notice in every copy).
   File "../THIRD-PARTY-NOTICES.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  ; Older shortcuts: "Poni" (0.1.0, 0.1.1) and "Oyen Poni" (0.1.2 to the last 0.1.x).
-  Delete "$SMPROGRAMS\Poni.lnk"
-  Delete "$SMPROGRAMS\Oyen Poni.lnk"
   CreateShortcut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\poni.exe" "" "$INSTDIR\poni.exe" 0
-  WriteRegStr HKCU "Software\Poni" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\DynamicAtrio" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${UNINST_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINST_KEY}" "Publisher" "${PUBLISHER}"
@@ -112,9 +110,9 @@ Section "Oyenza Studio" SecMain
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" 7680
 SectionEnd
 
-Section "Start Oyenza Studio with Windows" SecAutostart
+Section "Iniciar Dynamic Atrio con Windows" SecAutostart
   ; Same value the app's own "Start with Windows" toggle writes.
-  WriteRegStr HKCU "${RUN_KEY}" "Poni" '"$INSTDIR\poni.exe"'
+  WriteRegStr HKCU "${RUN_KEY}" "DynamicAtrio" '"$INSTDIR\poni.exe"'
 SectionEnd
 
 ; The app's own update runs this Setup silently: `/S /reopen` (crates/poni/src/services/update.rs).
@@ -126,7 +124,7 @@ Function .onInit
 FunctionEnd
 
 Function .onInstSuccess
-  ; The finish page's "Launch Oyenza Studio now" never shows in silent mode: /reopen starts it.
+  ; The finish page's "Abrir Dynamic Atrio ahora" never shows in silent mode: /reopen starts it.
   ${If} ${Silent}
     ${GetParameters} $R0
     ClearErrors
@@ -138,8 +136,8 @@ Function .onInstSuccess
 FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "The Oyenza Studio app and a Start Menu shortcut."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecAutostart} "Open Oyenza Studio automatically when you sign in. You can change this later from its menu."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "La app Dynamic Atrio y un acceso directo en el menú Inicio."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecAutostart} "Abre Dynamic Atrio al iniciar sesión. Puedes cambiarlo después desde su menú."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
@@ -149,12 +147,10 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
-  Delete "$SMPROGRAMS\Poni.lnk"
-  Delete "$SMPROGRAMS\Oyen Poni.lnk"
-  DeleteRegValue HKCU "${RUN_KEY}" "Poni"
+  DeleteRegValue HKCU "${RUN_KEY}" "DynamicAtrio"
   DeleteRegKey HKCU "${UNINST_KEY}"
-  DeleteRegKey HKCU "Software\Poni"
+  DeleteRegKey HKCU "Software\DynamicAtrio"
   ; Cache and log (lyrics lookups name the songs you played) go too.
-  RMDir /r "$LOCALAPPDATA\Poni"
-  ; Your settings and data (tasks, shelf, focus history) in %APPDATA%\Poni are kept.
+  RMDir /r "$LOCALAPPDATA\DynamicAtrio"
+  ; Your settings and data (tasks, shelf, focus history) in %APPDATA%\DynamicAtrio are kept.
 SectionEnd

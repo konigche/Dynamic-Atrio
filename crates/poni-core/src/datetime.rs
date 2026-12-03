@@ -76,10 +76,10 @@ pub fn days_in_month(year: i32, month: u8) -> u8 {
     }
 }
 
-pub const WEEKDAY_SHORT: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-pub const MONTH_SHORT: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+pub const WEEKDAY_SHORT: [&str; 7] = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+pub const MONTH_SHORT: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-/// "Sat 24 Oct"
+/// "Sáb 24 oct"
 pub fn fmt_date_short(t: &LocalDateTime) -> String {
     format!(
         "{} {} {}",
@@ -150,7 +150,7 @@ mod tests {
         // 24 Oct 2026 is a Saturday.
         let t = LocalDateTime { year: 2026, month: 10, day: 24, ..Default::default() };
         assert_eq!(t.weekday(), 6);
-        assert_eq!(fmt_date_short(&t), "Sat 24 Oct");
+        assert_eq!(fmt_date_short(&t), "Sáb 24 oct");
         // 1 Jan 1970 was a Thursday.
         assert_eq!(weekday_from_days(0), 4);
     }

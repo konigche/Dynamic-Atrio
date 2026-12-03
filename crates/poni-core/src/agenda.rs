@@ -209,7 +209,7 @@ pub fn meeting_service(url: &str) -> &'static str {
     } else if host.ends_with("webex.com") {
         "Webex"
     } else {
-        "Online"
+        "En línea"
     }
 }
 
@@ -316,13 +316,13 @@ pub fn day_key(day: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// "Today · Mon 26 Oct", "Tomorrow · Tue 27 Oct", "Wed 28 Oct".
+/// "Hoy · Lun 26 oct", "Tomorrow · Tue 27 Oct", "Wed 28 Oct".
 pub fn day_label(day: i64, today: i64) -> String {
     let (_, m, d) = civil_from_days(day);
     let base = format!("{} {d} {}", WEEKDAY_SHORT[weekday_from_days(day) as usize % 7], MONTH_SHORT[(m as usize).clamp(1, 12) - 1]);
     match day - today {
-        0 => format!("Today · {base}"),
-        1 => format!("Tomorrow · {base}"),
+        0 => format!("Hoy · {base}"),
+        1 => format!("Mañana · {base}"),
         _ => base,
     }
 }
@@ -387,14 +387,14 @@ pub fn weeks(answer: &Answer, bills: &[Bill], bills_today: &str, today: &str, no
 
     for e in &answer.events {
         let title = one_line(&e.title);
-        let title = if title.is_empty() { "Busy".to_string() } else { title };
+        let title = if title.is_empty() { "Ocupado".to_string() } else { title };
         let link = e.link.clone().filter(|l| open_ok(l));
         if e.all_day {
             let (Some(start), Some(end)) = (day_num(&e.start), day_num(&e.end)) else { continue };
             let detail = e.place.as_deref().map(one_line).unwrap_or_default();
             for d in start.max(t0)..end.max(start + 1).min(last + 1) {
                 kinds.entry(d).or_default().calendar = true;
-                let row = Row { when: "All day".into(), mark: Mark::Calendar, title: title.clone(), detail: detail.clone(), join: None, link: link.clone() };
+                let row = Row { when: "Todo el día".into(), mark: Mark::Calendar, title: title.clone(), detail: detail.clone(), join: None, link: link.clone() };
                 by_day.entry(d).or_default().push((-1, row));
             }
             continue;
@@ -426,7 +426,7 @@ pub fn weeks(answer: &Answer, bills: &[Bill], bills_today: &str, today: &str, no
             now,
             title: one_line(&e.title),
             when: format!("{}–{}", clock(s.max(0)), clock(en.min(1440))),
-            left: if now { format!("{} left", span(en - now_min)) } else { format!("in {}", span(s - now_min)) },
+            left: if now { format!("{} left", span(en - now_min)) } else { format!("en {}", span(s - now_min)) },
             place: place_of(e),
             join: e.join.clone().filter(|j| join_ok(j)),
             link: e.link.clone().filter(|l| open_ok(l)),
@@ -436,9 +436,9 @@ pub fn weeks(answer: &Answer, bills: &[Bill], bills_today: &str, today: &str, no
         if Some(i) == pick_i {
             continue;
         }
-        let when = if *s < 0 { "Earlier".to_string() } else { clock(*s) };
+        let when = if *s < 0 { "Antes".to_string() } else { clock(*s) };
         let title = one_line(&e.title);
-        let title = if title.is_empty() { "Busy".to_string() } else { title };
+        let title = if title.is_empty() { "Ocupado".to_string() } else { title };
         let row = Row { when, mark: Mark::Calendar, title, detail: place_of(e).unwrap_or_default(), join: e.join.clone().filter(|j| join_ok(j)), link: e.link.clone().filter(|l| open_ok(l)) };
         by_day.entry(t0).or_default().push(((*s).max(0), row));
     }
@@ -464,7 +464,7 @@ pub fn weeks(answer: &Answer, bills: &[Bill], bills_today: &str, today: &str, no
             Some(n) => format!("{n} · {from}"),
             None => from,
         };
-        let row = Row { when: f.depart.clone().unwrap_or_default(), mark: Mark::Gmail, title: format!("Flight to {city}"), detail, join: None, link: None };
+        let row = Row { when: f.depart.clone().unwrap_or_default(), mark: Mark::Gmail, title: format!("Vuelo a {city}"), detail, join: None, link: None };
         by_day.entry(d).or_default().push((at.unwrap_or(1440), row));
     }
 
@@ -479,9 +479,9 @@ pub fn weeks(answer: &Answer, bills: &[Bill], bills_today: &str, today: &str, no
                 (_, true) => "Card bill".to_string(),
                 (Some(t), false) if show_amounts => t.clone(),
                 (Some(t), false) => oyenza::masked(t),
-                (None, false) => "Renews".to_string(),
+                (None, false) => "Se renueva".to_string(),
             };
-            by_day.entry(d).or_default().push((2000, Row { when: "Due".into(), mark: Mark::Bill, title: one_line(&b.name), detail, join: None, link: None }));
+            by_day.entry(d).or_default().push((2000, Row { when: "Vence".into(), mark: Mark::Bill, title: one_line(&b.name), detail, join: None, link: None }));
         }
     }
 
@@ -727,9 +727,9 @@ mod tests {
             today_rows(&w),
             vec![
                 ("12:30".into(), "Lunch with the team".into(), "Senopati".into()),
-                ("19:05".into(), "Flight to Bali".into(), "GA408 · CGK T3".into()),
-                ("Due".into(), "Netflix".into(), "Rp •••".into()),
-                ("Due".into(), "Kartu Kredit".into(), "Card bill".into()),
+                ("19:05".into(), "Vuelo a Bali".into(), "GA408 · CGK T3".into()),
+                ("Vence".into(), "Netflix".into(), "Rp •••".into()),
+                ("Vence".into(), "Kartu Kredit".into(), "Card bill".into()),
             ]
         );
         // A one-day answer stops at today: tomorrow's bill waits for the weeks.
@@ -747,7 +747,7 @@ mod tests {
         let w = weeks(&answer(vec![event("Design crit", "2026-10-26 10:40", "2026-10-26 11:10")], vec![]), &[], "", TODAY, NOW, false, None);
         let f = w.focus.expect("a card");
         assert!(!f.now);
-        assert_eq!(f.left, "in 28 min");
+        assert_eq!(f.left, "en 28 min");
         assert!(w.days[0].rows.is_empty());
         // Further off than an hour: a row, no card.
         let w = weeks(&answer(vec![event("Dinner", "2026-10-26 19:00", "2026-10-26 21:00")], vec![]), &[], "", TODAY, NOW, false, None);
@@ -764,7 +764,7 @@ mod tests {
         let f = w.focus.clone().expect("the overnight one is on");
         assert_eq!((f.when.as_str(), f.left.as_str()), ("00:00–11:30", "1 h 18 min left"));
         assert_eq!(w.days[0].rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), vec!["Libur", "Bali trip"]);
-        assert!(w.days[0].rows.iter().all(|r| r.when == "All day"));
+        assert!(w.days[0].rows.iter().all(|r| r.when == "Todo el día"));
         assert_eq!(w.days.len(), 1, "one day answered");
         // With the weeks, the trip shows on each of its days, and tomorrow's on tomorrow.
         let w = weeks(&five(events, vec![]), &[], "", TODAY, NOW, false, None);
@@ -793,7 +793,7 @@ mod tests {
         assert_eq!((tue.when.as_str(), tue.detail.as_str()), ("09:30", "Google Meet"));
         assert_eq!(tue.link.as_deref(), Some("https://www.google.com/calendar/event?eid=s"));
         assert_eq!(w.days[3].rows[0].link, None, "a link off Google Calendar never opens");
-        assert_eq!((w.days[4].rows[0].when.as_str(), w.days[4].rows[0].mark), ("Due", Mark::Bill));
+        assert_eq!((w.days[4].rows[0].when.as_str(), w.days[4].rows[0].mark), ("Vence", Mark::Bill));
         assert_eq!(w.kinds.get(&d("2026-10-28")), Some(&Kinds { flight: true, ..Kinds::default() }));
         assert_eq!(w.kinds.get(&d("2026-10-30")), Some(&Kinds { bill: true, ..Kinds::default() }));
         assert!(!w.kinds.contains_key(&d("2026-12-15")), "past the weeks");
@@ -831,7 +831,7 @@ mod tests {
     fn a_flight_that_left_is_behind_you_and_odd_links_get_no_join() {
         let w = weeks(&answer(vec![], vec![flight(None, "06:00"), flight(None, "09:50"), flight(None, "21:00")]), &[], "", TODAY, NOW, false, None);
         assert_eq!(w.days[0].rows.iter().map(|r| r.when.as_str()).collect::<Vec<_>>(), vec!["09:50", "21:00"]);
-        assert_eq!((w.days[0].rows[0].title.as_str(), w.days[0].rows[0].detail.as_str()), ("Flight to SIN", "CGK 2F"));
+        assert_eq!((w.days[0].rows[0].title.as_str(), w.days[0].rows[0].detail.as_str()), ("Vuelo a SIN", "CGK 2F"));
         let mut odd = event("Call", "2026-10-26 10:00", "2026-10-26 10:30");
         odd.join = Some("https://example.test/call".into());
         let f = weeks(&answer(vec![odd], vec![]), &[], "", TODAY, NOW, false, None).focus.expect("on now");
@@ -841,9 +841,9 @@ mod tests {
     #[test]
     fn labels_and_the_grid_start_on_a_monday() {
         let t = d(TODAY);
-        assert_eq!(day_label(t, t), "Today · Mon 26 Oct");
-        assert_eq!(day_label(t + 1, t), "Tomorrow · Tue 27 Oct");
-        assert_eq!(day_label(t + 6, t), "Sun 1 Nov");
+        assert_eq!(day_label(t, t), "Hoy · Lun 26 oct");
+        assert_eq!(day_label(t + 1, t), "Mañana · Mar 27 oct");
+        assert_eq!(day_label(t + 6, t), "Dom 1 nov");
         assert_eq!(grid_start(t), t);
         assert_eq!(day_key(grid_start(d("2026-10-29"))), TODAY);
         assert_eq!(day_key(grid_start(d("2026-11-01"))), TODAY);

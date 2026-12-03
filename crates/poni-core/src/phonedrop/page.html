@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<title>Oyenza Studio · Phone drop</title>
+<title>Dynamic Atrio · Enviar a la PC</title>
 <style>
 :root {
-  --bg: #ffffff; --panel: #f5f5f7; --panel-2: #ebebef; --ink: #171717; --muted: #6e6e73; --line: #e2e2e7;
-  --island: #000000; --on-island: #ffffff; --ok: #1e8a50; --ok-soft: #e7f5ec; --bad: #b42318; --bad-soft: #fdecea;
+  --bg: #f6ede0; --panel: #fffaf3; --panel-2: #efe3d3; --ink: #2c1f17; --muted: #7a6252; --line: #e7d8c4;
+  --island: #1f1510; --on-island: #f4e9da; --ok: #4e5a3c; --ok-soft: #e9ecdf; --bad: #9e2a1f; --bad-soft: #f7e1dc;
   --wait: #7a5200; --wait-soft: #fff5db;
 }
 * { box-sizing: border-box; }
@@ -70,25 +70,25 @@ li.file:first-child { border-top: 0; }
 </style>
 </head>
 <body>
-<div class="island" aria-hidden="true"><span class="live"></span><span>Oyenza Studio</span></div>
+<div class="island" aria-hidden="true"><span class="live"></span><span>Dynamic Atrio</span></div>
 <main>
   <header>
-    <h1 id="title">Send to your PC</h1>
-    <p class="sub" id="where">Straight over your Wi-Fi. Nothing goes through the internet.</p>
+    <h1 id="title">Enviar a tu PC</h1>
+    <p class="sub" id="where">Directo por tu Wi-Fi. Nada pasa por internet.</p>
   </header>
 
   <section class="card" aria-labelledby="send-h">
-    <h2 id="send-h">Send to the Shelf</h2>
+    <h2 id="send-h">Enviar a Archivos</h2>
     <label class="btn primary" for="pick" id="pick-label">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
-      Choose photos or files
+      Elegir fotos o archivos
     </label>
     <input id="pick" type="file" multiple>
     <ul id="chosen" hidden></ul>
     <div class="total" id="chosen-total" hidden><span id="chosen-count"></span><span id="chosen-size"></span></div>
     <div class="row" id="send-row" hidden>
-      <button class="btn quiet" id="clear" type="button">Clear</button>
-      <button class="btn primary" id="send" type="button">Send</button>
+      <button class="btn quiet" id="clear" type="button">Vaciar</button>
+      <button class="btn primary" id="send" type="button">Enviar</button>
     </div>
     <div id="progress" hidden>
       <div class="bar"><i id="bar"></i></div>
@@ -98,11 +98,11 @@ li.file:first-child { border-top: 0; }
   </section>
 
   <section class="card" aria-labelledby="shelf-h">
-    <h2 id="shelf-h">On the Shelf</h2>
-    <ul id="offer"><li class="empty">Loading…</li></ul>
+    <h2 id="shelf-h">En Archivos</h2>
+    <ul id="offer"><li class="empty">Cargando…</li></ul>
   </section>
 
-  <p class="foot" id="foot">This page works while Phone drop is open on the PC.</p>
+  <p class="foot" id="foot">Esta página funciona mientras el envío esté abierto en la PC.</p>
 </main>
 
 <script>
@@ -181,7 +181,7 @@ li.file:first-child { border-top: 0; }
     $("chosen-total").hidden = !any;
     $("send-row").hidden = !any || sending;
     $("pick-label").hidden = any || sending;
-    $("chosen-count").textContent = plural(chosen.length, "file", "files");
+    $("chosen-count").textContent = plural(chosen.length, "archivo", "archivos");
     $("chosen-size").textContent = fmt(total);
   }
 
@@ -191,7 +191,7 @@ li.file:first-child { border-top: 0; }
     if (!files.length) {
       var li = document.createElement("li");
       li.className = "empty";
-      li.textContent = "Nothing to save yet. Files you drop on the island show up here.";
+      li.textContent = "Nada que guardar aún. Los archivos que sueltes en la isla aparecen aquí.";
       list.appendChild(li);
       return;
     }
@@ -200,17 +200,17 @@ li.file:first-child { border-top: 0; }
       a.className = "save";
       a.href = base + "get/" + generation + "/" + f.n;
       a.setAttribute("download", f.name);
-      a.textContent = "Save";
+      a.textContent = "Guardar";
       list.appendChild(fileRow(f.name, f.size, a));
     });
   }
 
   function closed() {
-    $("foot").textContent = "Phone drop is closed on the PC. Open it on the island again and scan the new code.";
+    $("foot").textContent = "El envío está cerrado en la PC. Ábrelo otra vez en la isla y escanea el código nuevo.";
     $("offer").textContent = "";
     var li = document.createElement("li");
     li.className = "empty";
-    li.textContent = "Not connected.";
+    li.textContent = "Sin conexión.";
     $("offer").appendChild(li);
   }
 
@@ -221,7 +221,7 @@ li.file:first-child { border-top: 0; }
     }).then(function (v) {
       failures = 0;
       pcName = v.name || pcName;
-      $("title").textContent = "Send to " + pcName;
+      $("title").textContent = "Enviar a " + pcName;
       if (v.generation !== generation) {
         generation = v.generation;
         renderOffer(v.files || []);
@@ -234,16 +234,16 @@ li.file:first-child { border-top: 0; }
 
   function reasonText(why) {
     switch (why) {
-      case "declined": return "Declined on " + pcName + ".";
-      case "timeout": return "No answer from " + pcName + ". Send again to ask once more.";
-      case "busy": return pcName + " is taking files from another phone. Try again in a moment.";
-      case "closed": return "Phone drop was closed on " + pcName + ".";
-      case "too-many": return "That's more than 500 files. Send fewer at once.";
-      case "too-large": return "That's too much for one send. Send fewer files at once.";
-      case "size": return "A file changed while it was sent. Nothing was kept. Try again.";
-      case "pc-error": return pcName + " couldn't save the files. Nothing was kept.";
-      case "network": return "Lost the connection to " + pcName + ". Check that both are on the same Wi-Fi.";
-      default: return "The connection dropped. Nothing was kept. Try again.";
+      case "declined": return pcName + " lo rechazó.";
+      case "timeout": return pcName + " no respondió. Envía otra vez para volver a preguntar.";
+      case "busy": return pcName + " está recibiendo de otro celular. Intenta en un momento.";
+      case "closed": return "El envío se cerró en " + pcName + ".";
+      case "too-many": return "Son más de 500 archivos. Envía menos a la vez.";
+      case "too-large": return "Es demasiado para un envío. Envía menos archivos a la vez.";
+      case "size": return "Un archivo cambió mientras se enviaba. No se guardó nada. Intenta otra vez.";
+      case "pc-error": return pcName + " no pudo guardar los archivos. No se guardó nada.";
+      case "network": return "Se perdió la conexión con " + pcName + ". Revisa que ambos estén en el mismo Wi-Fi.";
+      default: return "Se cortó la conexión. No se guardó nada. Intenta otra vez.";
     }
   }
 
@@ -278,7 +278,7 @@ li.file:first-child { border-top: 0; }
     if (sending || !chosen.length) return;
     sending = true;
     renderChosen();
-    setStatus("Waiting for " + pcName + " to accept. Look at the island on the PC.", "wait");
+    setStatus("Esperando a que " + pcName + " acepte. Mira la isla en la PC.", "wait");
     var files = chosen.slice();
     var body = JSON.stringify({ files: files.map(function (f) { return { name: f.name, size: f.size }; }) });
     fetch(base + "ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, cache: "no-store" })
@@ -293,7 +293,7 @@ li.file:first-child { border-top: 0; }
         var chain = Promise.resolve();
         files.forEach(function (f, i) {
           chain = chain.then(function () {
-            $("p-file").textContent = "Sending " + (i + 1) + " of " + files.length;
+            $("p-file").textContent = "Enviando " + (i + 1) + " de " + files.length;
             return put(v.transfer, i, f, before, total).then(function () { before += f.size; });
           });
         });
@@ -306,7 +306,7 @@ li.file:first-child { border-top: 0; }
         chosen = [];
         $("pick").value = "";
         renderChosen();
-        setStatus("Sent. " + plural(n, "file is", "files are") + " on the Shelf.", "ok");
+        setStatus("Enviado. " + plural(n, "archivo está", "archivos están") + " en Archivos.", "ok");
       })
       .catch(function (why) { fail(typeof why === "string" ? why : "network"); });
   }

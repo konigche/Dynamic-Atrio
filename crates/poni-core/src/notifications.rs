@@ -19,9 +19,9 @@ pub const MAX_APPS: usize = 24;
 /// How long a notice shows, in seconds (as long as a Money in notice).
 pub const NOTICE_S: f64 = 8.0;
 /// What the subtitle says while the message waits for Show.
-pub const MESSAGE_HIDDEN: &str = "Message hidden";
+pub const MESSAGE_HIDDEN: &str = "Mensaje oculto";
 /// ...and while who it's from waits too.
-pub const BOTH_HIDDEN: &str = "Sender and message hidden";
+pub const BOTH_HIDDEN: &str = "Remitente y mensaje ocultos";
 
 /// The chat apps' own colours, for the notice's disc.
 pub const WHATSAPP: Color = Color::hex(0x25D366);
@@ -146,7 +146,7 @@ pub fn compose(seen: &Seen, who: bool, text: bool) -> Option<Said> {
         Some((first, rest)) => (Some(first.clone()), cut(&rest.join(" "))),
     };
     let app = match clean(&seen.app) {
-        a if a.is_empty() => "An app".to_string(),
+        a if a.is_empty() => "Una app".to_string(),
         a => a,
     };
     let said = match (from, who) {
@@ -293,7 +293,7 @@ mod tests {
         assert_eq!((said.title.as_str(), said.title_dim.as_str(), said.subtitle.as_str()), ("Telegram", "", "3 new messages"));
         assert_eq!(compose(&seen(TG, "Telegram", &[]), true, true), None);
         assert_eq!(compose(&seen(TG, "Telegram", &["  ", "\u{200E}"]), true, true), None);
-        assert_eq!(compose(&seen(TG, "", &["Hi"]), true, true).unwrap().title, "An app");
+        assert_eq!(compose(&seen(TG, "", &["Hi"]), true, true).unwrap().title, "Una app");
     }
 
     #[test]

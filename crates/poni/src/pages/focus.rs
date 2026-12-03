@@ -189,9 +189,9 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let digits = TextStyle::new(size).weight(Weight::Semibold).tabular().center().color(if paused { palette::TEXT_DIM } else { palette::TEXT });
     ui.c.text(&countdown, Rect::new(rc.x - 50.0, digits_cy - 20.0, 100.0, 40.0), &digits);
     let (label, label_color) = if paused {
-        ("Paused".to_string(), ring_color)
+        ("En pausa".to_string(), ring_color)
     } else if running {
-        (format!("until {}", end_clock(st, remaining)), palette::TEXT_DIM)
+        (format!("hasta {}", end_clock(st, remaining)), palette::TEXT_DIM)
     } else {
         (phase.label().to_string(), palette::TEXT_DIM)
     };
@@ -217,16 +217,16 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     }
 
     let (toggle_label, toggle_icon) = if running {
-        ("Pause", Icon::Pause)
+        ("Pausar", Icon::Pause)
     } else if paused {
-        ("Resume", Icon::Play)
+        ("Seguir", Icon::Play)
     } else {
-        ("Start", Icon::Play)
+        ("Iniciar", Icon::Play)
     };
     // The primary keeps one width for all three labels; squeeze everything on narrow islands.
-    let mut toggle_w = ["Start", "Pause", "Resume"].iter().map(|l| ui.pill_width(l, true, false)).fold(TOGGLE_MIN_W, f32::max);
-    let mut reset_w = ui.pill_width("Reset", true, false);
-    let mut skip_w = ui.pill_width("Skip", true, false);
+    let mut toggle_w = ["Iniciar", "Pausar", "Seguir"].iter().map(|l| ui.pill_width(l, true, false)).fold(TOGGLE_MIN_W, f32::max);
+    let mut reset_w = ui.pill_width("Reiniciar", true, false);
+    let mut skip_w = ui.pill_width("Saltar", true, false);
     let need = toggle_w + reset_w + skip_w + 2.0 * PILL_GAP;
     if need > col_w && need > 0.0 {
         let k = ((col_w - 2.0 * PILL_GAP) / (need - 2.0 * PILL_GAP)).clamp(0.6, 1.0);
@@ -240,14 +240,14 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     }
     let reset_r = Rect::new(toggle_r.right() + PILL_GAP, buttons_y, reset_w, BUTTON_H);
     if active {
-        if ui.pill(wid("focus.reset"), reset_r, "Reset", Some(Icon::Reset), PillStyle::Neutral).clicked {
+        if ui.pill(wid("focus.reset"), reset_r, "Reiniciar", Some(Icon::Reset), PillStyle::Neutral).clicked {
             st.pomodoro.reset();
         }
     } else {
-        disabled_pill(ui, reset_r, "Reset", Icon::Reset);
+        disabled_pill(ui, reset_r, "Reiniciar", Icon::Reset);
     }
     let skip_r = Rect::new(reset_r.right() + PILL_GAP, buttons_y, skip_w, BUTTON_H);
-    if ui.pill(wid("focus.skip"), skip_r, "Skip", Some(Icon::Next), PillStyle::Neutral).clicked {
+    if ui.pill(wid("focus.skip"), skip_r, "Saltar", Some(Icon::Next), PillStyle::Neutral).clicked {
         // A skipped phase is not a completed session, so no stats or notice.
         let _ = st.pomodoro.skip(now);
     }
@@ -284,8 +284,8 @@ fn draw_segments(ui: &mut Ui, st: &mut AppState, x0: f32, y: f32) {
     let cfg = &st.settings.pomodoro;
     let segs = [
         (Phase::Focus, "Focus", cfg.focus_min),
-        (Phase::ShortBreak, "Short", cfg.short_break_min),
-        (Phase::LongBreak, "Long", cfg.long_break_min),
+        (Phase::ShortBreak, "Corto", cfg.short_break_min),
+        (Phase::LongBreak, "Largo", cfg.long_break_min),
     ];
     let name_st = TextStyle::body().weight(Weight::Semibold);
     let num_st = TextStyle::footnote().tabular();
@@ -366,8 +366,8 @@ fn draw_stats(ui: &mut Ui, st: &AppState, r: Rect) {
     }
     let n = st.store.focus_sessions.get(&st.day_key()).copied().unwrap_or(0);
     let text = match n {
-        0 => "No focus sessions yet today".to_string(),
-        1 => "1 focus session today".to_string(),
+        0 => "Aún no hay sesiones de enfoque hoy".to_string(),
+        1 => "1 sesión de enfoque hoy".to_string(),
         n => format!("{n} focus sessions today"),
     };
     ui.c.text(&text, Rect::new(x, r.y, (r.right() - x).max(0.0), r.h), &TextStyle::footnote().color(palette::TEXT_DIM));
@@ -386,7 +386,7 @@ fn disabled_pill(ui: &mut Ui, r: Rect, label: &str, icon: Icon) {
 
 fn sessions_text(n: u32) -> String {
     if n == 1 {
-        "1 session".to_string()
+        "1 sesión".to_string()
     } else {
         format!("{n} sessions")
     }
@@ -408,16 +408,16 @@ pub fn on_phase_ended(st: &mut AppState, e: PhaseEnded) {
         Phase::Focus => (
             Icon::Timer,
             palette::ORANGE,
-            "Break's over".to_string(),
-            if e.auto_started { format!("{minutes} min focus started") } else { "Click to start the next focus".to_string() },
+            "Se acabó el descanso".to_string(),
+            if e.auto_started { format!("{minutes} min focus started") } else { "Clic para empezar el siguiente enfoque".to_string() },
         ),
         Phase::ShortBreak | Phase::LongBreak => {
             let title = if e.next == Phase::LongBreak {
-                format!("Cycle done — {minutes} min long break")
+                format!("Ciclo completo: descanso largo de {minutes} min")
             } else {
-                format!("Focus done — {minutes} min break")
+                format!("Enfoque completo: descanso de {minutes} min")
             };
-            let action = if e.auto_started { "break started" } else { "click to start your break" };
+            let action = if e.auto_started { "empezó el descanso" } else { "clic para empezar tu descanso" };
             (Icon::Coffee, palette::GREEN, title, format!("{} today · {action}", sessions_text(today)))
         }
     };

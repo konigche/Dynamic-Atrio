@@ -74,6 +74,7 @@ fn rows(st: &AppState) -> Vec<&'static Addon> {
     OFFERED
         .iter()
         .copied()
+        .filter(|a| crate::state::upstream_features() || addons::offered(a))
         .filter(|a| a.id != addons::SCREEN_RECORDER.id || st.recorder_ready())
         .filter(|a| a.id != addons::DOWNLOADER.id || st.downloader_offered)
         .collect()
@@ -145,10 +146,10 @@ fn icon(a: &Addon) -> Icon {
 /// What a Pro add-on does, on the page its row opens.
 fn about(a: &Addon) -> &'static str {
     match a.id {
-        "ai" => "Each AI service on this computer gets a card: your plan, each limit with when it resets, and what's left. Codex, Claude Code, Cursor, Gemini CLI, GitHub Copilot and more. Sign-ins stay here, and nothing about your usage goes to Oyenza.",
+        "ai" => "Cada servicio de IA de esta computadora tiene su tarjeta: tu plan, cada límite con cuándo se reinicia y cuánto te queda. Codex, Claude Code, Cursor, Gemini CLI, GitHub Copilot y más. Todo se lee en tu PC.",
         "notes" => "One click and Oyen listens to your call in Meet, Zoom, Teams or WhatsApp, with no bot joining, then writes up the summary, the decisions and who does what, with the whole transcript. The recording goes to Oyenza's server and is deleted once your notes are saved.",
         "ielts" => "Oyen asks IELTS Speaking questions out loud, listens to your answers and gives you a band. Your answers go to Oyenza's server to be scored and are deleted once that's done. IELTS® is a trademark of the IELTS partners. Not official IELTS material, not endorsed by them.",
-        "downloader" => "Paste a link, pick Video or Sound, and watch it come in to Downloads and the Shelf. Only what you have the right to keep.",
+        "downloader" => "Pega un enlace, elige Video o Sonido y llega a Descargas y a Archivos. Solo lo que tengas derecho a guardar.",
         _ => a.blurb,
     }
 }
@@ -179,7 +180,7 @@ fn draw_about(ui: &mut Ui, st: &mut AppState, area: Rect, a: &Addon) {
     if ui.pill(wid("addons.about.see"), Rect::new(x, y, see_w, PILL_SMALL), see, None, PillStyle::Primary(accent)).clicked {
         st.cmd(Command::OpenUrl(PRICING_URL.to_string()));
     }
-    let back = "Back";
+    let back = "Atrás";
     let back_w = ui.pill_width(back, false, true);
     if ui.pill(wid("addons.about.back"), Rect::new(x + see_w + PILL_GAP, y, back_w, PILL_SMALL), back, None, PillStyle::Neutral).clicked {
         st.ui.addon_about = None;
@@ -191,7 +192,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         draw_about(ui, st, area, a);
         return;
     }
-    let intro = "Each one stays off until you switch it on, and switching off deletes any download.";
+    let intro = "Cada uno queda apagado hasta que lo actives, y al apagarlo se borra lo descargado.";
     ui.c.text(intro, Rect::new(area.x, area.y, area.w, INTRO_H), &TextStyle::footnote().color(palette::TEXT_DIM));
     // The last row's hover wash meets the Pill card's rounded corners.
     let card = super::card::pill_card(st, area);
@@ -251,7 +252,7 @@ fn addon_row(ui: &mut Ui, st: &AppState, r: Rect, i: usize, a: &Addon, card: Opt
     // The size, while there is a choice to make.
     let mut text_right = edge - 16.0;
     if status == Status::Off {
-        let size = if a.pro { "Pro".to_string() } else if a.downloads() { fmt_bytes(a.size()) } else { "Built in".to_string() };
+        let size = if a.pro { "Pro".to_string() } else if a.downloads() { fmt_bytes(a.size()) } else { "Incluido".to_string() };
         let style = if a.pro { TextStyle::footnote().weight(Weight::Semibold).color(crate::oyen::ORANGE).right() } else { TextStyle::footnote().color(palette::TEXT_DIM).right() };
         let w = ui.c.measure(&size, &style, 200.0).0.ceil();
         ui.c.text(&size, Rect::new(edge - 10.0 - w, r.y, w, r.h), &style);
@@ -300,6 +301,7 @@ mod tests {
 
     #[test]
     fn every_row_offered_fits_the_page() {
+        crate::state::with_upstream_features();
         let mut st = AppState::new(Settings::default(), Store::default());
         let without = rows(&st).len();
         // Oyenza Studio Recorder installed, and signed in with Pro where the
@@ -318,6 +320,7 @@ mod tests {
 
     #[test]
     fn pro_add_ons_show_for_everyone_and_say_what_they_do_without_pro() {
+        crate::state::with_upstream_features();
         use poni_core::addons::{AI_USAGE, DOWNLOADER, IELTS, MEETING_NOTES, STOCKS};
         let connected = || OyenzaLink::Connected { account: "a\u{2022}\u{2022}\u{2022}@example.com".into() };
         let listed = |st: &AppState, id: &str| rows(st).iter().any(|a| a.id == id);

@@ -593,7 +593,7 @@ pub fn pick_date(pick: DayPick, today: &str) -> Option<String> {
 }
 
 /// The heading over a day: "TODAY · 5 TRANSACTIONS", "YESTERDAY", "THU 22 OCT · 1 TRANSACTION",
-/// "TOMORROW · SUN 25 OCT", "LATER · THE NEXT 30 DAYS".
+/// "TOMORROW · DOM 25 OCT", "LATER · THE NEXT 30 DAYS".
 pub fn day_heading(pick: DayPick, today: &str, count: usize) -> String {
     let name = match pick {
         DayPick::Today => "TODAY".to_string(),
@@ -1043,7 +1043,7 @@ mod tests {
         let today = "2026-10-24"; // a Saturday
         assert_eq!(due_label("2026-10-24", today), "Today");
         assert_eq!(due_label("2026-10-25", today), "Tomorrow");
-        assert_eq!(due_label("2026-10-26", today), "Mon 26 Oct");
+        assert_eq!(due_label("2026-10-26", today), "Lun 26 oct");
         assert_eq!(due_label("2027-01-01", "2026-12-31"), "Tomorrow");
         assert_eq!(due_label("nonsense", today), "nonsense");
         assert_eq!(next_day("2026-02-28"), "2026-03-01");
@@ -1052,7 +1052,7 @@ mod tests {
         let later = bill("subscription", "Cloud", "2026-10-29", Some("Rp 29.000"));
         assert_eq!(bill_title(&spotify, today), "Spotify renews tomorrow");
         assert_eq!(bill_title(&card, today), "Kartu Kredit BCA due today");
-        assert_eq!(bill_title(&later, today), "Cloud renews on Thu 29 Oct");
+        assert_eq!(bill_title(&later, today), "Cloud renews on Jue 29 oct");
         assert_eq!(bill_subtitles(&spotify), ("Rp 54.990".to_string(), Some("Amount hidden".to_string())));
         assert_eq!(bill_subtitles(&card), ("Open Oyenza for the amount".to_string(), None));
 
@@ -1212,7 +1212,7 @@ mod tests {
     fn the_strip_and_its_headings() {
         let today = "2026-10-24"; // a Saturday
         let labels: Vec<String> = strip(today).into_iter().map(|(_, l)| l).collect();
-        assert_eq!(labels, ["Sun", "Mon", "Tue", "Wed", "Thu", "Yesterday", "Today", "Tomorrow", "Later"]);
+        assert_eq!(labels, ["Dom", "Lun", "Mar", "Mié", "Jue", "Yesterday", "Today", "Tomorrow", "Later"]);
         assert_eq!(strip(today)[0].0, DayPick::Past(6));
         assert_eq!(pick_date(DayPick::Past(6), today).as_deref(), Some("2026-10-18"));
         assert_eq!(pick_date(DayPick::Today, "2026-03-01").as_deref(), Some("2026-03-01"));
@@ -1220,10 +1220,10 @@ mod tests {
         assert_eq!(pick_date(DayPick::Tomorrow, today), None);
         assert_eq!(day_heading(DayPick::Today, today, 5), "TODAY · 5 TRANSACTIONS");
         assert_eq!(day_heading(DayPick::Past(1), today, 1), "YESTERDAY · 1 TRANSACTION");
-        assert_eq!(day_heading(DayPick::Past(2), today, 0), "THU 22 OCT");
-        assert_eq!(day_heading(DayPick::Tomorrow, today, 3), "TOMORROW · SUN 25 OCT");
+        assert_eq!(day_heading(DayPick::Past(2), today, 0), "JUE 22 OCT");
+        assert_eq!(day_heading(DayPick::Tomorrow, today, 3), "TOMORROW · DOM 25 OCT");
         assert_eq!(day_heading(DayPick::Later, today, 3), "LATER · THE NEXT 30 DAYS");
-        assert_eq!(short_date("2026-10-26").as_deref(), Some("Mon 26 Oct"));
+        assert_eq!(short_date("2026-10-26").as_deref(), Some("Lun 26 oct"));
         assert_eq!(empty_day_text(DayPick::Later), "Nothing due in the next 30 days");
     }
 

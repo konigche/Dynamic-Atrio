@@ -71,7 +71,7 @@ const PLACEHOLDER: &str = "–";
 /// Built for a Mac: macOS's words where they differ from Windows'.
 const MAC: bool = cfg!(target_os = "macos");
 /// What the page says of a module the system gives no reading for.
-const UNREPORTED: &str = if MAC { "macOS doesn't report this on this Mac" } else { "Windows doesn't report this on this PC" };
+const UNREPORTED: &str = if MAC { "macOS doesn't report this on this Mac" } else { "Windows no lo reporta en esta PC" };
 
 // Stats' colours: Windows' own time red, apps blue; performance cores indigo,
 // efficiency cores teal; reads and downloads blue, writes and uploads red.
@@ -146,7 +146,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         return;
     }
     let Some(r) = st.system.latest.clone() else {
-        ui.c.text("Reading…", body, &TextStyle::footnote().color(palette::TEXT_FAINT).center());
+        ui.c.text("Leyendo…", body, &TextStyle::footnote().color(palette::TEXT_FAINT).center());
         return;
     };
     let h = st.system.history.clone();
@@ -162,7 +162,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
             match &r.power {
                 Some(p) => draw_power(ui, st, p, &r, &h, &cols),
                 // The page's first reading is the kept minute's: the power comes with the next.
-                None => ui.c.text("Reading…", body, &TextStyle::footnote().color(palette::TEXT_FAINT).center()),
+                None => ui.c.text("Leyendo…", body, &TextStyle::footnote().color(palette::TEXT_FAINT).center()),
             }
             Some(())
         }
@@ -283,9 +283,9 @@ fn draw_strip(ui: &mut Ui, st: &mut AppState, mods: &[Module], module: Module, r
 fn chip_value(st: &AppState, m: Module) -> (String, Option<Spark>) {
     if m == Module::Games {
         return match (st.settings.game_stats, st.game.active, st.game.rate) {
-            (false, ..) => ("Off".into(), None),
+            (false, ..) => ("Apagado".into(), None),
             (true, true, Some(r)) => (format!("{} fps", fmt_fps(r.fps)), Some(Spark::Fps(st.game.history.clone()))),
-            (true, ..) => ("On".into(), None),
+            (true, ..) => ("Activado".into(), None),
         };
     }
     let Some(r) = &st.system.latest else { return (PLACEHOLDER.into(), None) };
@@ -299,7 +299,7 @@ fn chip_value(st: &AppState, m: Module) -> (String, Option<Spark>) {
             if n.online {
                 (fmt_rate(n.down_bps), Some(Spark::Rate(sum(&h.net_down, &h.net_up))))
             } else {
-                ("Offline".into(), None)
+                ("Sin conexión".into(), None)
             }
         }),
         Module::Battery => r.battery.as_ref().map(|b| (format!("{}%", b.percent.min(100)), Some(Spark::Level(f32::from(b.percent.min(100)) / 100.0, battery_color(b))))),
@@ -325,8 +325,8 @@ fn draw_cpu(ui: &mut Ui, st: &mut AppState, c: &CpuReading, r: &Reading, h: &His
     // Dashboard: temperature (or package power), the load split, the speed.
     let left = match (c.temp_c, c.power_w) {
         (Some(t), _) => temperature(t),
-        (None, Some(w)) => Gauge { frac: Some(w / 125.0), value: format!("{w:.0} W"), label: "Power", color: palette::ORANGE },
-        (None, None) => Gauge::unknown("Temperature"),
+        (None, Some(w)) => Gauge { frac: Some(w / 125.0), value: format!("{w:.0} W"), label: "Energía", color: palette::ORANGE },
+        (None, None) => Gauge::unknown("Temperatura"),
     };
     // The speed against one and a half times the base speed (where turbo usually tops out).
     let right = match c.mhz {
@@ -337,24 +337,24 @@ fn draw_cpu(ui: &mut Ui, st: &mut AppState, c: &CpuReading, r: &Reading, h: &His
     let (dash, rest) = cols.dash.split_top(DASH_H);
     dashboard(ui, dash, &left, &ring, &right);
     let mut rows = vec![
-        Row::dot(SYSTEM_C, "System", fmt_pct(c.kernel)),
-        Row::dot(USER_C, "User", fmt_pct(c.user)),
-        Row::dot(REST_C, "Idle", fmt_pct(1.0 - c.load)),
+        Row::dot(SYSTEM_C, "Sistema", fmt_pct(c.kernel)),
+        Row::dot(USER_C, "Usuario", fmt_pct(c.user)),
+        Row::dot(REST_C, "Inactivo", fmt_pct(1.0 - c.load)),
     ];
     match (c.kind_load(CoreKind::Efficiency), c.kind_load(CoreKind::Performance)) {
         (Some(e), Some(p)) if c.hybrid().is_some() => {
-            rows.push(Row::dot(E_CORE_C, "Efficiency cores", fmt_pct(e)));
-            rows.push(Row::dot(P_CORE_C, "Performance cores", fmt_pct(p)));
+            rows.push(Row::dot(E_CORE_C, "Núcleos de eficiencia", fmt_pct(e)));
+            rows.push(Row::dot(P_CORE_C, "Núcleos de rendimiento", fmt_pct(p)));
         }
         _ => {
-            rows.push(Row::plain("Threads", c.logical.to_string()));
-            rows.push(Row::plain("Uptime", fmt_uptime(c.uptime_s)));
+            rows.push(Row::plain("Hilos", c.logical.to_string()));
+            rows.push(Row::plain("Encendido", fmt_uptime(c.uptime_s)));
         }
     }
     details(ui, rest, "DETAILS", &rows);
 
     // Usage history, and each core's load under it.
-    let (chart, sub) = history_column(ui, cols.mid, "USAGE HISTORY", "PER CORE");
+    let (chart, sub) = history_column(ui, cols.mid, "HISTORIAL DE USO", "POR NÚCLEO");
     chart_box(ui, chart);
     plot(ui, &h.cpu, 1.0, accent, chart.inset(1.0, 1.0), Fill::Gradient);
     let kind_c = |k: CoreKind| match k {
@@ -365,7 +365,7 @@ fn draw_cpu(ui: &mut Ui, st: &mut AppState, c: &CpuReading, r: &Reading, h: &His
     let bars: Vec<(f32, Color)> = c.cores.iter().map(|k| (k.load, kind_c(k.kind))).collect();
     if bars.is_empty() {
         ui.c.fill_rrect(sub, BOX_R, BOX_C);
-        ui.c.text("Not reported", sub, &TextStyle::caption().color(palette::TEXT_FAINT).center());
+        ui.c.text("Sin dato", sub, &TextStyle::caption().color(palette::TEXT_FAINT).center());
     } else {
         bar_chart(ui, sub, &bars);
     }
@@ -381,37 +381,37 @@ fn draw_gpu(ui: &mut Ui, st: &mut AppState, g: &GpuReading, h: &History, cols: &
     let left = match (g.temp_c, g.mhz) {
         (Some(t), _) => temperature(t),
         (None, Some(mhz)) => Gauge { frac: None, value: ghz(mhz), label: "GHz", color: accent },
-        (None, None) => Gauge::unknown("Temperature"),
+        (None, None) => Gauge::unknown("Temperatura"),
     };
     let right = match mem_frac {
-        Some(f) => Gauge { frac: Some(f), value: fmt_pct(f), label: "Memory", color: palette::PURPLE },
-        None => Gauge::unknown("Memory"),
+        Some(f) => Gauge { frac: Some(f), value: fmt_pct(f), label: "Memoria", color: palette::PURPLE },
+        None => Gauge::unknown("Memoria"),
     };
     let ring = Ring { parts: vec![(g.util, accent)], value: fmt_pct(g.util) };
     let (dash, rest) = cols.dash.split_top(DASH_H);
     dashboard(ui, dash, &left, &ring, &right);
-    let memory = Row::plain(if g.integrated { "Shared memory" } else { "Memory" }, format!("{} / {}", fmt_bytes(g.mem_used), fmt_bytes(g.mem_total)));
+    let memory = Row::plain(if g.integrated { "Memoria compartida" } else { "Memoria" }, format!("{} / {}", fmt_bytes(g.mem_used), fmt_bytes(g.mem_total)));
     // Apple's GPUs report their renderer (pixels) and tiler (geometry), as Stats shows them.
     let rows = if MAC {
         vec![Row::dot(ENGINE_3D_C, "Renderer", fmt_pct(g.engine_3d)), Row::dot(TILER_C, "Tiler", fmt_pct(g.tiler)), memory]
     } else {
         vec![
             Row::dot(ENGINE_3D_C, "3D", fmt_pct(g.engine_3d)),
-            Row::dot(COPY_C, "Copy", fmt_pct(g.copy)),
-            Row::dot(DECODE_C, "Video decode", fmt_pct(g.video_decode)),
-            Row::dot(ENCODE_C, "Video encode", fmt_pct(g.video_encode)),
+            Row::dot(COPY_C, "Copiar", fmt_pct(g.copy)),
+            Row::dot(DECODE_C, "Decodificación de video", fmt_pct(g.video_decode)),
+            Row::dot(ENCODE_C, "Codificación de video", fmt_pct(g.video_encode)),
             memory,
         ]
     };
     details(ui, rest, "ENGINES", &rows);
 
-    let (chart, sub) = history_column(ui, cols.mid, "USAGE HISTORY", "ENGINES");
+    let (chart, sub) = history_column(ui, cols.mid, "HISTORIAL DE USO", "ENGINES");
     chart_box(ui, chart);
     plot(ui, &h.gpu, 1.0, accent, chart.inset(1.0, 1.0), Fill::Gradient);
     if MAC {
         labelled_bars(ui, sub, &[(g.engine_3d, ENGINE_3D_C, "Renderer"), (g.tiler, TILER_C, "Tiler")]);
     } else {
-        labelled_bars(ui, sub, &[(g.engine_3d, ENGINE_3D_C, "3D"), (g.copy, COPY_C, "Copy"), (g.video_decode, DECODE_C, "Decode"), (g.video_encode, ENCODE_C, "Encode")]);
+        labelled_bars(ui, sub, &[(g.engine_3d, ENGINE_3D_C, "3D"), (g.copy, COPY_C, "Copiar"), (g.video_decode, DECODE_C, "Decodificar"), (g.video_encode, ENCODE_C, "Codificar")]);
     }
 
     // The card itself.
@@ -420,22 +420,22 @@ fn draw_gpu(ui: &mut Ui, st: &mut AppState, g: &GpuReading, h: &History, cols: &
     let name_st = TextStyle::footnote().weight(Weight::Semibold).wrap().top().line_spacing(1.25);
     let (name_r, rest) = rest.split_top(36.0);
     ui.c.text(&g.name, name_r.inset(0.0, 2.0), &name_st);
-    let built_in = if MAC { "Built into the chip" } else { "Built into the CPU" };
-    let mut rows = vec![Row::plain("Type", if g.integrated { built_in.into() } else { "Dedicated".into() })];
+    let built_in = if MAC { "Built into the chip" } else { "Integrada en el CPU" };
+    let mut rows = vec![Row::plain("Tipo", if g.integrated { built_in.into() } else { "Dedicada".into() })];
     if let Some(w) = g.power_w {
-        rows.push(Row::plain("Power", fmt_w(w)));
+        rows.push(Row::plain("Energía", fmt_w(w)));
     }
     if let Some(rpm) = g.fan_rpm {
-        rows.push(Row::plain("Fan", format!("{rpm} RPM")));
+        rows.push(Row::plain("Ventilador", format!("{rpm} RPM")));
     }
     if let Some(mhz) = g.mhz {
-        rows.push(Row::plain("Clock", format!("{mhz} MHz")));
+        rows.push(Row::plain("Reloj", format!("{mhz} MHz")));
     }
     if let Some(t) = g.temp_c {
-        rows.push(Row::plain("Temperature", format!("{t:.0}°C")));
+        rows.push(Row::plain("Temperatura", format!("{t:.0}°C")));
     }
     if g.temp_c.is_none() && g.fan_rpm.is_none() {
-        rows.push(Row::plain("Sensors", "Not reported".into()));
+        rows.push(Row::plain("Sensores", "Sin dato".into()));
     }
     for (row, rect) in rows.iter().zip(stack(rest, DETAIL_H)) {
         row.draw(ui, rect);
@@ -451,13 +451,13 @@ fn draw_memory(ui: &mut Ui, st: &mut AppState, m: &MemoryReading, r: &Reading, h
     let frac = |b: u64| if m.total == 0 { 0.0 } else { b as f32 / m.total as f32 };
     let pressure = m.pressure();
     // macOS swaps to files it adds as it needs them: none yet is 0 MB, never off.
-    let page_label = if MAC { "Swap" } else { "Page file" };
+    let page_label = if MAC { "Swap" } else { "Archivo de paginación" };
     let right = if m.page_total > 0 {
         Gauge { frac: Some(m.page_used as f32 / m.page_total as f32), value: compact_bytes(m.page_used), label: page_label, color: palette::YELLOW }
     } else if MAC {
         Gauge { frac: Some(0.0), value: compact_bytes(0), label: page_label, color: palette::YELLOW }
     } else {
-        Gauge { frac: None, value: "Off".into(), label: page_label, color: palette::YELLOW }
+        Gauge { frac: None, value: "Apagado".into(), label: page_label, color: palette::YELLOW }
     };
     let ring = Ring {
         parts: vec![(frac(share(MemPart::App)), APP_C), (frac(share(MemPart::Wired)), WIRED_C), (frac(share(MemPart::Compressed)), COMPRESSED_C)],
@@ -477,12 +477,12 @@ fn draw_memory(ui: &mut Ui, st: &mut AppState, m: &MemoryReading, r: &Reading, h
         Row::dot(APP_C, "App", fmt_bytes(share(MemPart::App))),
         Row::dot(WIRED_C, "Wired", fmt_bytes(share(MemPart::Wired))),
         Row::dot(COMPRESSED_C, "Compressed", fmt_bytes(share(MemPart::Compressed))),
-        Row::dot(CACHED_C, "Cached", fmt_bytes(share(MemPart::Cached))),
-        Row::dot(REST_C, "Free", fmt_bytes(share(MemPart::Free))),
+        Row::dot(CACHED_C, "En caché", fmt_bytes(share(MemPart::Cached))),
+        Row::dot(REST_C, "Libre", fmt_bytes(share(MemPart::Free))),
     ];
     details(ui, rest, "DETAILS", &rows);
 
-    let (chart, sub) = history_column(ui, cols.mid, "USAGE HISTORY", "USED");
+    let (chart, sub) = history_column(ui, cols.mid, "HISTORIAL DE USO", "USED");
     chart_box(ui, chart);
     plot(ui, &h.memory, 1.0, accent, chart.inset(1.0, 1.0), Fill::Gradient);
     let segments: Vec<(f32, Color)> = [(MemPart::App, APP_C), (MemPart::Wired, WIRED_C), (MemPart::Compressed, COMPRESSED_C), (MemPart::Cached, CACHED_C)]
@@ -490,8 +490,8 @@ fn draw_memory(ui: &mut Ui, st: &mut AppState, m: &MemoryReading, r: &Reading, h
         .map(|(p, c)| (frac(share(*p)), *c))
         .collect();
     // macOS has no commit charge to show (its gauge reads the kernel's own pressure level).
-    let committed = if m.commit_limit > 0 && !MAC { format!("Committed {} of {}", fmt_bytes(m.committed), fmt_bytes(m.commit_limit)) } else { String::new() };
-    stacked_meter(ui, sub, &segments, &fmt_bytes(m.used), &format!("of {}", fmt_bytes(m.total)), &committed);
+    let committed = if m.commit_limit > 0 && !MAC { format!("Comprometida {} de {}", fmt_bytes(m.committed), fmt_bytes(m.commit_limit)) } else { String::new() };
+    stacked_meter(ui, sub, &segments, &fmt_bytes(m.used), &format!("de {}", fmt_bytes(m.total)), &committed);
 
     processes(ui, st, cols.top, &r.top_memory, |a| fmt_bytes(a.memory), "");
 }
@@ -503,7 +503,7 @@ fn draw_drives(ui: &mut Ui, st: &mut AppState, r: &Reading, h: &History, cols: &
     let (head, rest) = cols.dash.split_top(SEP_H);
     separator(ui, head, "DRIVES");
     if r.drives.is_empty() {
-        ui.c.text("Reading…", rest.split_top(DETAIL_H).0, &TextStyle::footnote().color(palette::TEXT_FAINT));
+        ui.c.text("Leyendo…", rest.split_top(DETAIL_H).0, &TextStyle::footnote().color(palette::TEXT_FAINT));
     }
     let slots = stack(rest, DRIVE_H);
     for (d, slot) in r.drives.iter().zip(&slots) {
@@ -513,9 +513,9 @@ fn draw_drives(ui: &mut Ui, st: &mut AppState, r: &Reading, h: &History, cols: &
     let used = DRIVE_H * r.drives.len().min(slots.len()) as f32;
     let room = Rect::new(rest.x, rest.y + used + 6.0, rest.w, (rest.h - used - 6.0).max(0.0));
     let activity = r.disk.map(|d| {
-        let mut rows = vec![Row::dot(IN_C, "Read", fmt_rate(d.read_bps)), Row::dot(OUT_C, "Write", fmt_rate(d.write_bps))];
+        let mut rows = vec![Row::dot(IN_C, "Lectura", fmt_rate(d.read_bps)), Row::dot(OUT_C, "Escritura", fmt_rate(d.write_bps))];
         if let Some(a) = d.active {
-            rows.push(Row::plain("Active time", fmt_pct(a)));
+            rows.push(Row::plain("Tiempo activo", fmt_pct(a)));
         }
         rows
     });
@@ -526,19 +526,19 @@ fn draw_drives(ui: &mut Ui, st: &mut AppState, r: &Reading, h: &History, cols: &
 
     // Reads up, writes down, over the minute.
     let (head, rest) = cols.mid.split_top(SEP_H);
-    separator(ui, head, "USAGE HISTORY");
+    separator(ui, head, "HISTORIAL DE USO");
     let (chart, legend) = if beside { (rest, Rect::default()) } else { rest.split_bottom(DETAIL_H + 2.0) };
     chart_box(ui, chart);
     mirrored(ui, &h.disk_read, IN_C, &h.disk_write, OUT_C, chart);
     if let (false, Some(d)) = (beside, r.disk) {
-        let mut items = vec![(Some(IN_C), format!("Read {}", fmt_rate(d.read_bps))), (Some(OUT_C), format!("Write {}", fmt_rate(d.write_bps)))];
+        let mut items = vec![(Some(IN_C), format!("Lectura {}", fmt_rate(d.read_bps))), (Some(OUT_C), format!("Escritura {}", fmt_rate(d.write_bps)))];
         if let Some(a) = d.active {
-            items.push((None, format!("Active {}", fmt_pct(a))));
+            items.push((None, format!("Activo {}", fmt_pct(a))));
         }
         legend_row(ui, legend.offset(0.0, 2.0), &items);
     }
 
-    processes(ui, st, cols.top, &r.top_io, |a| fmt_rate(a.io), "No disk activity");
+    processes(ui, st, cols.top, &r.top_io, |a| fmt_rate(a.io), "Sin actividad de disco");
 }
 
 fn drive_row(ui: &mut Ui, d: &Drive, r: Rect) {
@@ -567,7 +567,7 @@ fn drive_row(ui: &mut Ui, d: &Drive, r: Rect) {
 fn draw_network(ui: &mut Ui, n: &NetReading, h: &History, cols: &Cols) {
     // Download and upload side by side, big, as Stats shows them.
     let (dash, rest) = cols.dash.split_top(DASH_H);
-    for (half, (color, label, rate)) in dash.inset(0.0, 14.0).columns(2, 8.0).iter().zip([(IN_C, "Download", n.down_bps), (OUT_C, "Upload", n.up_bps)]) {
+    for (half, (color, label, rate)) in dash.inset(0.0, 14.0).columns(2, 8.0).iter().zip([(IN_C, "Descargar", n.down_bps), (OUT_C, "Subida", n.up_bps)]) {
         let (value_r, label_r) = half.split_top(half.h * 0.62);
         let value = if n.online { fmt_rate(rate) } else { PLACEHOLDER.into() };
         ui.c.text(&value, value_r, &TextStyle::value().tabular().center());
@@ -577,34 +577,34 @@ fn draw_network(ui: &mut Ui, n: &NetReading, h: &History, cols: &Cols) {
         ui.c.fill_rrect(Rect::new(x, label_r.center().y - 3.5, 7.0, 7.0), 2.0, color);
         ui.c.text(label, Rect::new(x + 10.0, label_r.y, lw, label_r.h), &lst);
     }
-    let mut rows = vec![Row::plain("Interface", if n.adapter.is_empty() { PLACEHOLDER.into() } else { n.adapter.clone() })];
-    rows.push(Row::plain("Status", if n.online { "Connected".into() } else { "Offline".into() }));
-    rows.push(Row::plain("Address", n.ipv4.clone().unwrap_or_else(|| PLACEHOLDER.into())));
+    let mut rows = vec![Row::plain("Interfaz", if n.adapter.is_empty() { PLACEHOLDER.into() } else { n.adapter.clone() })];
+    rows.push(Row::plain("Estado", if n.online { "Conectado".into() } else { "Sin conexión".into() }));
+    rows.push(Row::plain("Dirección", n.ipv4.clone().unwrap_or_else(|| PLACEHOLDER.into())));
     rows.push(Row::plain("MAC", if n.mac.is_empty() { PLACEHOLDER.into() } else { n.mac.clone() }));
-    rows.push(Row::plain("Link speed", if n.link_bps > 0 { fmt_link(n.link_bps) } else { PLACEHOLDER.into() }));
+    rows.push(Row::plain("Velocidad de enlace", if n.link_bps > 0 { fmt_link(n.link_bps) } else { PLACEHOLDER.into() }));
     details(ui, rest, "DETAILS", &rows);
 
     // Downloads up, uploads down, over the minute.
     let (head, chart) = cols.mid.split_top(SEP_H);
-    separator(ui, head, "USAGE HISTORY");
+    separator(ui, head, "HISTORIAL DE USO");
     chart_box(ui, chart);
     if n.online {
         mirrored(ui, &h.net_down, IN_C, &h.net_up, OUT_C, chart);
     } else {
-        ui.c.text("No network adapter is connected", chart, &TextStyle::caption().color(palette::TEXT_FAINT).center());
+        ui.c.text("No hay adaptador de red conectado", chart, &TextStyle::caption().color(palette::TEXT_FAINT).center());
     }
 
     let (head, rest) = cols.top.split_top(SEP_H);
-    separator(ui, head, "SINCE STARTUP");
+    separator(ui, head, "DESDE EL ARRANQUE");
     let (totals, rest) = rest.split_top(2.0 * DETAIL_H + 4.0);
-    let rows = [Row::dot(IN_C, "Received", fmt_bytes(n.received)), Row::dot(OUT_C, "Sent", fmt_bytes(n.sent))];
+    let rows = [Row::dot(IN_C, "Recibido", fmt_bytes(n.received)), Row::dot(OUT_C, "Enviado", fmt_bytes(n.sent))];
     for (row, rect) in rows.iter().zip(stack(totals, DETAIL_H)) {
         row.draw(ui, rect);
     }
     let (head, rest) = rest.split_top(SEP_H);
-    separator(ui, head, "LAST MINUTE");
+    separator(ui, head, "ÚLTIMO MINUTO");
     let peak = |s: &Series| if s.is_empty() { PLACEHOLDER.into() } else { fmt_rate(f64::from(s.max())) };
-    let rows = [Row::dot(IN_C, "Peak download", peak(&h.net_down)), Row::dot(OUT_C, "Peak upload", peak(&h.net_up))];
+    let rows = [Row::dot(IN_C, "Pico de bajada", peak(&h.net_down)), Row::dot(OUT_C, "Pico de subida", peak(&h.net_up))];
     for (row, rect) in rows.iter().zip(stack(rest, DETAIL_H)) {
         row.draw(ui, rect);
     }
@@ -632,26 +632,26 @@ fn draw_battery(ui: &mut Ui, b: &BatteryReading, cols: &Cols) {
     battery_glyph(ui, Point::new(dash.center().x - 26.0, dash.center().y), percent, color, b.on_ac);
     ui.c.text(&format!("{percent}%"), Rect::new(dash.center().x + 12.0, dash.y, dash.right() - dash.center().x - 12.0, dash.h), &TextStyle::display().tabular());
     let state = if b.charging {
-        "Charging"
+        "Cargando"
     } else if b.on_ac {
         if percent >= 99 {
-            "Fully charged"
+            "Carga completa"
         } else {
-            "Not charging"
+            "Sin cargar"
         }
     } else {
-        "Discharging"
+        "Descargando"
     };
     let time = match (b.on_ac, b.secs_left) {
         (false, Some(s)) => fmt_time_left(s),
         _ => PLACEHOLDER.into(),
     };
     let rows = [
-        Row::dot(color, "Level", format!("{percent}%")),
-        Row::plain("Source", if b.on_ac { "Power adapter".into() } else { "Battery".into() }),
-        Row::plain("State", state.into()),
-        Row::plain("Time left", time),
-        Row::plain(if MAC { "Low Power Mode" } else { "Battery saver" }, if b.saver { "On".into() } else { "Off".into() }),
+        Row::dot(color, "Nivel", format!("{percent}%")),
+        Row::plain("Fuente", if b.on_ac { "Adaptador de corriente".into() } else { "Batería".into() }),
+        Row::plain("Estado", state.into()),
+        Row::plain("Tiempo restante", time),
+        Row::plain(if MAC { "Low Power Mode" } else { "Ahorro de batería" }, if b.saver { "Activado".into() } else { "Apagado".into() }),
     ];
     details(ui, rest, "DETAILS", &rows);
 
@@ -665,10 +665,10 @@ fn draw_battery(ui: &mut Ui, b: &BatteryReading, cols: &Cols) {
             let ring = Ring { parts: vec![(hl.min(1.0), c)], value: fmt_pct(hl.min(1.0)) };
             draw_ring(ui, dial.center(), RING.min(dial.h - 8.0), &ring);
         }
-        None => ui.c.text("Health not reported", dial, &TextStyle::footnote().color(palette::TEXT_FAINT).center()),
+        None => ui.c.text("Salud sin dato", dial, &TextStyle::footnote().color(palette::TEXT_FAINT).center()),
     }
     let wh = |mwh: Option<u32>| mwh.map_or(PLACEHOLDER.into(), |v| format!("{:.1} Wh", f64::from(v) / 1000.0));
-    let rows = [Row::plain("Full charge", wh(b.full_mwh)), Row::plain("Design", wh(b.design_mwh))];
+    let rows = [Row::plain("Carga completa", wh(b.full_mwh)), Row::plain("Diseño", wh(b.design_mwh))];
     for (row, rect) in rows.iter().zip(stack(rest.inset(0.0, 4.0), DETAIL_H)) {
         row.draw(ui, rect);
     }
@@ -676,11 +676,11 @@ fn draw_battery(ui: &mut Ui, b: &BatteryReading, cols: &Cols) {
     let (head, rest) = cols.top.split_top(SEP_H);
     separator(ui, head, "POWER");
     let rate = match b.rate_mw.filter(|r| *r != 0) {
-        Some(r) if r > 0 => Row::dot(palette::GREEN, "Charging at", fmt_watts(r)),
-        Some(r) => Row::dot(palette::ORANGE, "Using", fmt_watts(r)),
-        None => Row::plain("Power", PLACEHOLDER.into()),
+        Some(r) if r > 0 => Row::dot(palette::GREEN, "Cargando a", fmt_watts(r)),
+        Some(r) => Row::dot(palette::ORANGE, "Usando", fmt_watts(r)),
+        None => Row::plain("Energía", PLACEHOLDER.into()),
     };
-    let rows = [rate, Row::plain("Cycles", b.cycles.map_or(PLACEHOLDER.into(), |c| c.to_string()))];
+    let rows = [rate, Row::plain("Ciclos", b.cycles.map_or(PLACEHOLDER.into(), |c| c.to_string()))];
     for (row, rect) in rows.iter().zip(stack(rest, DETAIL_H)) {
         row.draw(ui, rect);
     }
@@ -727,21 +727,21 @@ fn draw_power(ui: &mut Ui, st: &mut AppState, p: &PowerReading, r: &Reading, h: 
     let in_cpu = r.gpu.as_ref().is_none_or(|g| g.integrated);
     let gpu = match p.gpu_w {
         Some(w) => fmt_w(w),
-        None if in_cpu => "In the CPU".into(),
+        None if in_cpu => "En el CPU".into(),
         None => PLACEHOLDER.into(),
     };
-    let rest_w = if p.estimated() { format!("about {}", fmt_w(p.rest_w)) } else { fmt_w(p.rest_w) };
+    let rest_w = if p.estimated() { format!("cerca de {}", fmt_w(p.rest_w)) } else { fmt_w(p.rest_w) };
     let rows = [
         Row::dot(CPU_W_C, "CPU", p.cpu_w.map_or_else(|| PLACEHOLDER.into(), fmt_w)),
-        Row::dot(GPU_W_C, "Graphics card", gpu),
-        Row::dot(REST_W_C, "Rest of the PC", rest_w),
-        Row::plain(if p.estimated() { "Whole PC, estimated" } else { "Whole PC" }, fmt_w(p.total_w)),
+        Row::dot(GPU_W_C, "Tarjeta gráfica", gpu),
+        Row::dot(REST_W_C, "Resto de la PC", rest_w),
+        Row::plain(if p.estimated() { "PC completa, estimado" } else { "PC completa" }, fmt_w(p.total_w)),
     ];
-    details(ui, rest, "WHERE IT GOES", &rows);
+    details(ui, rest, "A DÓNDE VA", &rows);
 
     // The minute, and the power supply's outputs (or the shares) under it.
     let rails = p.psu.as_ref().map(|s| s.rails.as_slice()).filter(|r| !r.is_empty());
-    let (chart, sub) = history_column(ui, cols.mid, "POWER HISTORY", if rails.is_some() { "OUTPUTS" } else { "SHARE" });
+    let (chart, sub) = history_column(ui, cols.mid, "HISTORIAL DE ENERGÍA", if rails.is_some() { "OUTPUTS" } else { "SHARE" });
     chart_box(ui, chart);
     let top = watts_ceiling(h.power.max());
     plot(ui, &h.power, top, accent, chart.inset(1.0, 1.0), Fill::Gradient);
@@ -756,13 +756,13 @@ fn draw_power(ui: &mut Ui, st: &mut AppState, p: &PowerReading, r: &Reading, h: 
         None => labelled_bars(
             ui,
             sub,
-            &[(share(p.cpu_w.unwrap_or(0.0)), CPU_W_C, "CPU"), (share(p.gpu_w.unwrap_or(0.0)), GPU_W_C, "Graphics"), (share(p.rest_w), REST_W_C, "Rest")],
+            &[(share(p.cpu_w.unwrap_or(0.0)), CPU_W_C, "CPU"), (share(p.gpu_w.unwrap_or(0.0)), GPU_W_C, "Gráficos"), (share(p.rest_w), REST_W_C, "Resto")],
         ),
     }
 
     // Where the number comes from.
     let (head, rest) = cols.top.split_top(SEP_H);
-    separator(ui, head, "POWER SUPPLY");
+    separator(ui, head, "FUENTE DE PODER");
     let name_st = TextStyle::footnote().weight(Weight::Semibold).wrap().top().line_spacing(1.25);
     let (name_r, rest) = rest.split_top(36.0);
     match &p.psu {
@@ -770,28 +770,28 @@ fn draw_power(ui: &mut Ui, st: &mut AppState, p: &PowerReading, r: &Reading, h: 
             ui.c.text(&s.name, name_r.inset(0.0, 2.0), &name_st);
             let mut rows = Vec::new();
             if let Some(w) = s.in_w {
-                rows.push(Row::plain("From the wall", fmt_w(w)));
+                rows.push(Row::plain("Del enchufe", fmt_w(w)));
             }
             if let Some(e) = s.efficiency {
-                rows.push(Row::plain("Efficiency", fmt_pct(e)));
+                rows.push(Row::plain("Eficiencia", fmt_pct(e)));
             }
             if let Some(v) = s.mains_v {
-                rows.push(Row::plain("Mains", format!("{v:.0} V")));
+                rows.push(Row::plain("Corriente", format!("{v:.0} V")));
             }
             if let Some(t) = s.temp_c {
-                rows.push(Row::plain("Temperature", format!("{t:.0}\u{b0}C")));
+                rows.push(Row::plain("Temperatura", format!("{t:.0}\u{b0}C")));
             }
             if let Some(rpm) = s.fan_rpm {
-                rows.push(Row::plain("Fan", if rpm == 0 { "Stopped".into() } else { format!("{rpm} RPM") }));
+                rows.push(Row::plain("Ventilador", if rpm == 0 { "Detenido".into() } else { format!("{rpm} RPM") }));
             }
             for (row, rect) in rows.iter().zip(stack(rest, DETAIL_H)) {
                 row.draw(ui, rect);
             }
         }
         None => {
-            ui.c.text("Doesn't report", name_r.inset(0.0, 2.0), &name_st.color(palette::TEXT_DIM));
+            ui.c.text("No reporta", name_r.inset(0.0, 2.0), &name_st.color(palette::TEXT_DIM));
             let note = format!(
-                "So this adds about {:.0} W for the board, memory, drives and fans to what the CPU and the graphics card report. Corsair HXi and RMi, and MSI's Ai power supplies, report the real number over USB.",
+                "Así que suma unos {:.0} W por la tarjeta madre, memoria, discos y ventiladores a lo que reportan el CPU y la tarjeta gráfica. Las fuentes Corsair HXi y RMi, y las Ai de MSI, reportan el número real por USB.",
                 REST_W
             );
             ui.c.text(&note, rest.inset(0.0, 1.0), &TextStyle::caption().color(palette::TEXT_DIM).wrap().top().line_spacing(1.25));
@@ -814,19 +814,19 @@ fn draw_power_mac(ui: &mut Ui, st: &mut AppState, p: &PowerReading, r: &Reading,
     dashboard(ui, dash, &load(cpu, "CPU", CPU_W_C), &ring, &load(gpu, "GPU", GPU_W_C));
     let rows = [
         Row::dot(CPU_W_C, "Whole Mac", fmt_w(p.total_w)),
-        Row::plain("CPU load", cpu.map_or_else(|| PLACEHOLDER.into(), fmt_pct)),
-        Row::plain("Graphics load", gpu.map_or_else(|| PLACEHOLDER.into(), fmt_pct)),
+        Row::plain("Carga del CPU", cpu.map_or_else(|| PLACEHOLDER.into(), fmt_pct)),
+        Row::plain("Carga gráfica", gpu.map_or_else(|| PLACEHOLDER.into(), fmt_pct)),
     ];
     details(ui, rest, "THIS MAC", &rows);
 
     // The minute, and its highest and lowest under it.
-    let (chart, sub) = history_column(ui, cols.mid, "POWER HISTORY", "THIS MINUTE");
+    let (chart, sub) = history_column(ui, cols.mid, "HISTORIAL DE ENERGÍA", "ESTE MINUTO");
     chart_box(ui, chart);
     let top = watts_ceiling(h.power.max());
     plot(ui, &h.power, top, accent, chart.inset(1.0, 1.0), Fill::Gradient);
     ui.c.text(&fmt_w(top), Rect::new(chart.x + 7.0, chart.y + 3.0, 60.0, 14.0), &TextStyle::caption().tabular().color(palette::TEXT_FAINT));
     let low = h.power.values().filter(|v| v.is_finite()).fold(f32::INFINITY, f32::min);
-    let line = if low.is_finite() { format!("Highest {} \u{b7} lowest {}", fmt_w(h.power.max()), fmt_w(low)) } else { PLACEHOLDER.into() };
+    let line = if low.is_finite() { format!("Máximo {} \u{b7} mínimo {}", fmt_w(h.power.max()), fmt_w(low)) } else { PLACEHOLDER.into() };
     ui.c.text(&line, sub.inset(0.0, 3.0), &TextStyle::caption().tabular().color(palette::TEXT_DIM).top());
 
     // Where the number comes from.
@@ -854,7 +854,7 @@ fn fmt_volts(v: f32) -> String {
 const FPS_TOPS: [f32; 8] = [30.0, 60.0, 75.0, 120.0, 144.0, 165.0, 240.0, 360.0];
 
 /// The readout's two ways over a game, and the `game_peek` each one sets.
-const GAME_READOUT: [(bool, &str); 2] = [(false, "Stays"), (true, "Peeks")];
+const GAME_READOUT: [(bool, &str); 2] = [(false, "Se queda"), (true, "Asoma")];
 
 fn fps_ceiling(peak: f32) -> f32 {
     FPS_TOPS.into_iter().find(|t| peak <= *t).unwrap_or_else(|| (peak / 120.0).ceil().max(1.0) * 120.0)
@@ -869,10 +869,10 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
 
     // The switch, and the frames' access with its one button.
     let (head, rest) = cols.dash.split_top(SEP_H);
-    separator(ui, head, "OVER GAMES");
+    separator(ui, head, "SOBRE JUEGOS");
     let (row, rest) = rest.split_top(28.0);
     let on = st.settings.game_stats;
-    if crate::pages::settings::switch_row(ui, wid("system.games.switch"), row, "Show over games", Some(on), accent) {
+    if crate::pages::settings::switch_row(ui, wid("system.games.switch"), row, "Mostrar sobre juegos", Some(on), accent) {
         st.settings.game_stats = !on;
         st.cmd(Command::SaveSettings);
     }
@@ -881,7 +881,7 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
     let (row, rest) = rest.split_top(28.0);
     let names = GAME_READOUT.map(|r| r.1);
     let x = row.right() - crate::pages::settings::picker_width(ui, &names);
-    ui.c.text("Readout", Rect::new(row.x, row.y, (x - 10.0 - row.x).max(0.0), row.h), &TextStyle::body());
+    ui.c.text("Lectura", Rect::new(row.x, row.y, (x - 10.0 - row.x).max(0.0), row.h), &TextStyle::body());
     let sel = GAME_READOUT.iter().position(|r| r.0 == st.settings.game_peek).unwrap_or(0);
     if let Some(i) = crate::pages::settings::picker(ui, "system.games.readout", x, row.center().y - 12.0, 24.0, &names, sel) {
         st.settings.game_peek = GAME_READOUT[i].0;
@@ -889,9 +889,9 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
     }
     let (about, rest) = rest.split_top(40.0);
     let about_text = if st.settings.game_peek {
-        "A few seconds as a game starts, when FPS drops and on Alt+Shift+F. No added delay in between."
+        "Unos segundos al iniciar un juego, cuando bajan los FPS y con Alt+Shift+F. Sin retraso extra entre medio."
     } else {
-        "Stays over the game, which adds about a frame of delay. Alt+Shift+F hides it."
+        "Se queda sobre el juego, lo que agrega cerca de un cuadro de retraso. Alt+Shift+F lo oculta."
     };
     ui.c.text(about_text, about.inset(0.0, 3.0), &note);
     let (head, rest) = rest.split_top(SEP_H);
@@ -900,13 +900,13 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
         st.cmd(Command::CheckFps);
     }
     let (text, action) = match &st.game.access {
-        FpsAccess::Unknown | FpsAccess::Checking => ("Checking with Windows\u{2026}".to_string(), None),
-        FpsAccess::Ready => ("Ready. Counted from Windows' own log of each frame; nothing loads into the game.".to_string(), None),
-        FpsAccess::NeedsOk => ("Needs a one-time OK from Windows, as Xbox Game Bar does.".to_string(), Some(("Allow FPS", Command::AllowFps))),
-        FpsAccess::Asking => ("Answer Windows' prompt to allow it.".to_string(), None),
-        FpsAccess::SignOut => ("Allowed. Sign out of Windows and back in, and FPS shows.".to_string(), None),
+        FpsAccess::Unknown | FpsAccess::Checking => ("Consultando con Windows\u{2026}".to_string(), None),
+        FpsAccess::Ready => ("Listo. Se cuenta del registro de Windows de cada cuadro; nada se carga en el juego.".to_string(), None),
+        FpsAccess::NeedsOk => ("Necesita un permiso único de Windows, como Xbox Game Bar.".to_string(), Some(("Permitir FPS", Command::AllowFps))),
+        FpsAccess::Asking => ("Responde la pregunta de Windows para permitirlo.".to_string(), None),
+        FpsAccess::SignOut => ("Permitido. Cierra sesión en Windows y vuelve a entrar para ver los FPS.".to_string(), None),
         // Why goes to poni.log; the page says it plainly.
-        FpsAccess::Failed(_) => ("Windows didn't allow it this time.".to_string(), Some(("Check again", Command::CheckFps))),
+        FpsAccess::Failed(_) => ("Windows no lo permitió esta vez.".to_string(), Some(("Revisar otra vez", Command::CheckFps))),
     };
     let (text_r, rest) = rest.split_top(44.0);
     ui.c.text(&text, text_r.inset(0.0, 3.0), &note);
@@ -919,7 +919,7 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
     }
 
     // The frame rate's last minute, and the frame times under it.
-    let (chart, sub) = history_column(ui, cols.mid, "FRAMES PER SECOND", "FRAME TIME");
+    let (chart, sub) = history_column(ui, cols.mid, "CUADROS POR SEGUNDO", "TIEMPO POR CUADRO");
     chart_box(ui, chart);
     let h = st.game.history.clone();
     if h.values().any(f32::is_finite) {
@@ -929,18 +929,18 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
         ui.c.text(&format!("{top:.0}"), Rect::new(chart.x + 7.0, chart.y + 3.0, 40.0, 14.0), &scale);
     } else {
         let waiting = if !on {
-            "Off"
+            "Apagado"
         } else if st.game.active {
-            "No frames yet"
+            "Aún no hay cuadros"
         } else {
-            "Start a game in borderless full screen"
+            "Inicia un juego en pantalla completa sin bordes"
         };
         ui.c.text(waiting, chart.inset(8.0, 0.0), &TextStyle::caption().color(palette::TEXT_FAINT).center());
     }
     let rate = st.game.rate.filter(|_| st.game.active);
     let times = [
-        Row::plain("Average", rate.map_or_else(|| PLACEHOLDER.into(), |r| fmt_frame_ms(r.frame_ms))),
-        Row::plain("Slowest in the last second", rate.map_or_else(|| PLACEHOLDER.into(), |r| fmt_frame_ms(r.worst_ms))),
+        Row::plain("Promedio", rate.map_or_else(|| PLACEHOLDER.into(), |r| fmt_frame_ms(r.frame_ms))),
+        Row::plain("El más lento del último segundo", rate.map_or_else(|| PLACEHOLDER.into(), |r| fmt_frame_ms(r.worst_ms))),
     ];
     for (row, rect) in times.iter().zip(stack(sub, DETAIL_H)) {
         row.draw(ui, rect);
@@ -948,12 +948,12 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
 
     // What's in front, and the island's numbers for it.
     let (head, rest) = cols.top.split_top(SEP_H);
-    separator(ui, head, "IN FRONT");
+    separator(ui, head, "AL FRENTE");
     let (name_r, rest) = rest.split_top(36.0);
     let (name, ink) = match (st.game.active, &st.game.app) {
         (true, Some(app)) => (app.clone(), palette::TEXT),
-        (true, None) => ("A full-screen app".to_string(), palette::TEXT),
-        (false, _) => ("No game in front".to_string(), palette::TEXT_FAINT),
+        (true, None) => ("Una app en pantalla completa".to_string(), palette::TEXT),
+        (false, _) => ("Ningún juego al frente".to_string(), palette::TEXT_FAINT),
     };
     ui.c.text(&name, name_r.inset(0.0, 2.0), &TextStyle::footnote().weight(Weight::Semibold).wrap().top().line_spacing(1.25).color(ink));
     let reading = st.system.latest.as_ref().filter(|_| st.game.active);
@@ -961,8 +961,8 @@ fn draw_games(ui: &mut Ui, st: &mut AppState, cols: &Cols) {
     let rows = [
         Row::plain("FPS", rate.map_or_else(|| PLACEHOLDER.into(), |r| fmt_fps(r.fps))),
         Row::plain("GPU", gpu.map_or_else(|| PLACEHOLDER.into(), |g| fmt_pct(g.util))),
-        Row::plain("GPU temperature", gpu.and_then(|g| g.temp_c).map_or_else(|| PLACEHOLDER.into(), |t| format!("{t:.0}\u{b0}C"))),
-        Row::plain("Video memory", gpu.map_or_else(|| PLACEHOLDER.into(), |g| fmt_bytes(g.mem_used))),
+        Row::plain("Temperatura de la GPU", gpu.and_then(|g| g.temp_c).map_or_else(|| PLACEHOLDER.into(), |t| format!("{t:.0}\u{b0}C"))),
+        Row::plain("Memoria de video", gpu.map_or_else(|| PLACEHOLDER.into(), |g| fmt_bytes(g.mem_used))),
         Row::plain("CPU", reading.and_then(|r| r.cpu.as_ref()).map_or_else(|| PLACEHOLDER.into(), |c| fmt_pct(c.load))),
     ];
     for (row, rect) in rows.iter().zip(stack(rest, DETAIL_H)) {
@@ -988,7 +988,7 @@ impl Gauge {
 }
 
 fn temperature(t: f32) -> Gauge {
-    Gauge { frac: Some((t - 20.0) / 80.0), value: format!("{t:.0}°C"), label: "Temperature", color: heat_color(t) }
+    Gauge { frac: Some((t - 20.0) / 80.0), value: format!("{t:.0}°C"), label: "Temperatura", color: heat_color(t) }
 }
 
 /// A speed in GHz as Stats writes it ("2.56").
@@ -1153,9 +1153,9 @@ fn history_column(ui: &mut Ui, r: Rect, title: &str, sub_title: &str) -> (Rect, 
 /// The processes using the most, with their icons.
 fn processes(ui: &mut Ui, st: &mut AppState, r: Rect, apps: &[AppUse], value: impl Fn(&AppUse) -> String, empty: &str) {
     let (head, rest) = r.split_top(SEP_H);
-    separator(ui, head, "TOP PROCESSES");
+    separator(ui, head, "PROCESOS PRINCIPALES");
     if apps.is_empty() {
-        let note = if empty.is_empty() { "Reading…" } else { empty };
+        let note = if empty.is_empty() { "Leyendo…" } else { empty };
         ui.c.text(note, rest.split_top(PROC_H).0, &TextStyle::footnote().color(palette::TEXT_FAINT));
         return;
     }
@@ -1398,7 +1398,7 @@ fn heat_color(c: f32) -> Color {
 fn pressure_color(p: f32) -> Color {
     match pressure_word(p) {
         "Normal" => palette::GREEN,
-        "Warning" => palette::YELLOW,
+        "Advertencia" => palette::YELLOW,
         _ => palette::RED,
     }
 }

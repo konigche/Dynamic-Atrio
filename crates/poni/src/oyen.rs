@@ -43,8 +43,12 @@ const SMALL_EYES: f64 = 1.19;
 const REST_CYCLE: f64 = 6.5;
 const BLINK_WINDOW: f64 = 0.4;
 
+/// Dynamic Atrio never draws Oyen: the Oyenza cat isn't covered by the MIT
+/// license (upstream README, License), so the Crema theme is his look
+/// without him.
 pub fn on(theme: Theme) -> bool {
-    theme == Theme::Oyen
+    let _ = theme;
+    false
 }
 
 /// Is a rest move (blink or ear flick) under way at `now`?
@@ -449,10 +453,31 @@ fn badge(c: &mut Canvas, center: Point, w: f32) {
 /// the icon's near-black tile (catat assets/images/icon.png: his head is
 /// 61.7 % of the tile, his middle 1.3 % below its centre), with the rounded
 /// corners phones give it. Its own colours in every theme.
+/// Dynamic Atrio's app icon: Atrio's own mark (the app's `Logo.tsx`), an
+/// arch in cream with an ochre dot on an espresso tile, in its own colours
+/// in every theme. Oyen's tile is not used: his character isn't MIT.
 pub fn app_icon(c: &mut Canvas, center: Point, size: f32) {
-    let tile = Rect::new(center.x - size / 2.0, center.y - size / 2.0, size, size);
-    c.unthemed(|c| c.fill_rrect(tile, size * 0.2237, ICON_TILE));
-    badge(c, Point::new(center.x, center.y + 0.013 * size), 0.617 * size);
+    let k = size / 100.0;
+    let (ox, oy) = (center.x - size / 2.0, center.y - size / 2.0);
+    let p = |x: f32, y: f32| (ox + x * k, oy + y * k);
+    let tile = Rect::new(ox, oy, size, size);
+    let (a0, a1, a2, a3, a4, a5, a6, a7, a8) = (p(30.0, 74.0), p(30.0, 46.0), p(70.0, 46.0), p(70.0, 74.0), p(59.0, 74.0), p(59.0, 47.0), p(41.0, 47.0), p(41.0, 74.0), p(50.0, 63.0));
+    let arch = [
+        Seg::MoveTo(a0.0, a0.1),
+        Seg::LineTo(a1.0, a1.1),
+        Seg::ArcTo(20.0 * k, 20.0 * k, 0.0, false, true, a2.0, a2.1),
+        Seg::LineTo(a3.0, a3.1),
+        Seg::LineTo(a4.0, a4.1),
+        Seg::LineTo(a5.0, a5.1),
+        Seg::ArcTo(9.0 * k, 9.0 * k, 0.0, false, false, a6.0, a6.1),
+        Seg::LineTo(a7.0, a7.1),
+        Seg::Close,
+    ];
+    c.unthemed(|c| {
+        c.fill_rrect(tile, size * 0.24, Color::hex(0x1F1510));
+        c.path(&arch, Some(Color::hex(0xF4E9DA)), None);
+        c.fill_circle(Point::new(a8.0, a8.1), 6.0 * k, Color::hex(0xE9B95A));
+    });
 }
 
 /// One frame of the face, the mark's (0, 0) at `origin`, `k` DIPs per unit.
