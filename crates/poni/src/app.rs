@@ -1893,7 +1893,7 @@ impl App {
         };
         if let Err(e) = services::secret::save(&paths::apple_music_token_path(), &token) {
             pwarn!("apple music: cannot save the token ({e})");
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo guardar el token", "Detalles en dynamic-atrio.log", 5.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo guardar el token", "Detalles en poni.log", 5.0, None);
             return;
         }
         pinfo!("apple music: token saved");
@@ -1908,7 +1908,7 @@ impl App {
     fn forget_apple_music_token(&mut self) {
         if let Err(e) = services::secret::delete(&paths::apple_music_token_path()) {
             pwarn!("apple music: cannot remove the token ({e})");
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo quitar el token", "Detalles en dynamic-atrio.log", 5.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo quitar el token", "Detalles en poni.log", 5.0, None);
             return;
         }
         pinfo!("apple music: token removed");
@@ -2465,7 +2465,7 @@ impl App {
                     }
                     Err(e) => {
                         pwarn!("settings.json not reloaded: {e}");
-                        self.st.notify(crate::icons::Icon::Sliders, palette::ORANGE, "Ajustes sin recargar", "settings.json tiene un error; revisa dynamic-atrio.log", 5.0, None);
+                        self.st.notify(crate::icons::Icon::Sliders, palette::ORANGE, "Ajustes sin recargar", "settings.json tiene un error; revisa poni.log", 5.0, None);
                     }
                 }
             }

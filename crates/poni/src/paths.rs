@@ -35,7 +35,7 @@ pub fn store_path() -> PathBuf {
 }
 
 pub fn log_path() -> PathBuf {
-    cache_dir().join("dynamic-atrio.log")
+    cache_dir().join("poni.log")
 }
 
 pub fn lyrics_cache_dir() -> PathBuf {
