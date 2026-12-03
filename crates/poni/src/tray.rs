@@ -121,14 +121,23 @@ fn idle_label(s: IdleStyle, _theme: Theme) -> &'static str {
 
 /// `update`: a later version the update file offers, or Check for updates…
 /// (`crate::updates::menu_line`).
-pub fn menu_items(s: &Settings, pinned: bool, hidden: bool, _oyenza: &OyenzaLink, recorder: bool, update: UpdateLine) -> Vec<MenuItem> {
+pub fn menu_items(s: &Settings, pinned: bool, hidden: bool, oyenza: &OyenzaLink, recorder: bool, update: UpdateLine) -> Vec<MenuItem> {
     // The look the theme draws is the one checked: outside Pill, Status shows the clock.
     let shown = crate::pill::status::shown(s.theme, s.idle_style);
     let style = |st: IdleStyle| item(idle_label(st, s.theme), MenuCmd::ToggleIdleStyle(st), shown == st);
     let theme = |label: &str, t: Theme| item(label, MenuCmd::SetTheme(t), s.theme == t);
     let fullscreen = |label: &str, hide: bool| item(label, MenuCmd::SetHideFullscreen(hide), s.hide_in_fullscreen == hide);
+    // Atrio (docs/isla.md in Social-manage): connect with a code, or let go.
+    let atrio = match oyenza {
+        OyenzaLink::Off => item("Conectar con Atrio…", MenuCmd::OyenzaSignIn, false),
+        OyenzaLink::Connecting { .. } => item("Cancelar conexión con Atrio", MenuCmd::OyenzaCancel, false),
+        OyenzaLink::Connected { account } => item(&format!("Desconectar de Atrio ({account})"), MenuCmd::OyenzaDisconnect, false),
+    };
     let mut items = vec![
         item("Ajustes avanzados…", MenuCmd::ShowSettings, false),
+        MenuItem::Separator,
+        item("Abrir Atrio", MenuCmd::OyenzaOpen, false),
+        atrio,
         MenuItem::Separator,
         item("Ocultar la isla\tCtrl+Alt+H", MenuCmd::ToggleHidden, hidden),
         item("Mantener la isla abierta", MenuCmd::TogglePinned, pinned),
@@ -281,6 +290,26 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn the_menu_connects_to_atrio_and_lets_go() {
+        let cmds = |link: &OyenzaLink| -> Vec<(String, MenuCmd)> {
+            menu_items(&Settings::default(), false, false, link, false, UpdateLine::None)
+                .into_iter()
+                .filter_map(|i| match i {
+                    MenuItem::Item { label, cmd, .. } => Some((label, cmd)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let off = cmds(&OyenzaLink::Off);
+        assert!(off.iter().any(|(l, c)| l == "Conectar con Atrio…" && *c == MenuCmd::OyenzaSignIn));
+        assert!(off.iter().any(|(l, c)| l == "Abrir Atrio" && *c == MenuCmd::OyenzaOpen));
+        let waiting = cmds(&OyenzaLink::Connecting { code: "ABCD-EFGH".into(), url: String::new(), until: 0.0 });
+        assert!(waiting.iter().any(|(_, c)| *c == MenuCmd::OyenzaCancel) && !waiting.iter().any(|(_, c)| *c == MenuCmd::OyenzaSignIn));
+        let on = cmds(&OyenzaLink::Connected { account: "r•••@example.com".into() });
+        assert!(on.iter().any(|(l, c)| l == "Desconectar de Atrio (r•••@example.com)" && *c == MenuCmd::OyenzaDisconnect));
     }
 
     #[test]

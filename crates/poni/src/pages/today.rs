@@ -29,7 +29,6 @@
 use crate::commands::{Command, OyenzaCmd};
 use crate::gfx::{Image, TextStyle, Weight};
 use crate::icons::Icon;
-use crate::pages::PageKind;
 use crate::state::{AgendaState, AppState, OyenzaLink, PowerState, SysStats};
 use crate::ui::{wid, wid_n, PillStyle, Ui, PILL_SMALL};
 use poni_core::agenda::{self, Answer, Mark, Source, Sources, Weeks};
@@ -65,9 +64,9 @@ const GMAIL_RED: Color = Color::hex(0xEA4335);
 const CALENDAR_BLUE: Color = Color::hex(0x4285F4);
 
 const WEEKDAY_LONG: [&str; 7] = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-const MONTH_LONG: [&str; 12] = ["Enero", "Febrero", "Marzo", "Abril", "May", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const MONTH_LONG: [&str; 12] = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 /// Monday-first initials.
-const INITIALS: [&str; 7] = ["M", "T", "W", "T", "F", "S", "S"];
+const INITIALS: [&str; 7] = ["L", "M", "M", "J", "V", "S", "D"];
 
 /// Where oyenza.app switches the apps on and agrees to the weeks (Connected
 /// apps › Oyenza Studio), opened at Studio's switches.
@@ -193,15 +192,20 @@ fn draw_ask(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f32)>, 
     super::card::fill_box(ui, card, r, TILE_RADIUS, palette::SURFACE);
     let inner = r.inset(16.0, 16.0);
     let (title, body) = match ask {
-        Ask::SignIn => ("Tu agenda de Atrio", "Muy pronto: tus posts programados, tareas, eventos y vuelos de Atrio aparecerán aquí."),
-        Ask::Code => ("Tus semanas, aquí mismo", "Approve the sign-in code in oyenza.app, then your days show here."),
-        Ask::NoApps => ("Elige qué muestra Hoy", "Switch on Google Calendar or Gmail in oyenza.app, under Connected apps › Oyenza Studio."),
-        Ask::Waiting => ("Cargando tus días…", "From the apps you switched on in oyenza.app."),
-        Ask::Failed => ("No se pudieron cargar tus días", "Revisa la conexión y vuelve a intentar."),
+        Ask::SignIn => ("Tu día en Atrio", "Conecta la isla con Atrio y aquí verás tus posts programados, tus tareas y tus vuelos."),
+        Ask::Code => ("Aprueba la isla en Atrio", "Se abrió Atrio en tu navegador. Revisa que el código coincida y toca Conectar."),
+        Ask::NoApps => ("Nada que mostrar todavía", "Atrio no compartió posts, tareas ni vuelos con esta PC."),
+        Ask::Waiting => ("Cargando tu día…", "Tus posts, tareas y vuelos de Atrio."),
+        Ask::Failed => ("No se pudo cargar tu día", "Revisa la conexión y vuelve a intentar."),
     };
     let mut y = inner.y;
-    // Dynamic Atrio: no Google logos; the agenda will come from Atrio.
-    if matches!(ask, Ask::Code | Ask::NoApps) {
+    // Dynamic Atrio: the code instead of the Google logos.
+    // (No countdown: it would redraw the page every second; the code lives 10 minutes.)
+    if let (Ask::Code, OyenzaLink::Connecting { code, .. }) = (ask, &st.oyenza.link) {
+        ui.c.text(code, Rect::new(inner.x, y, inner.w, 26.0), &TextStyle::value().tabular());
+        y += 26.0 + 8.0;
+    }
+    if crate::state::upstream_features() && matches!(ask, Ask::Code | Ask::NoApps) {
         let mut x = inner.x;
         for m in [Mark::Calendar, Mark::Gmail] {
             if let Some(img) = logo(m) {
@@ -220,10 +224,9 @@ fn draw_ask(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f32)>, 
     ui.c.text(body, Rect::new(inner.x, y, inner.w, body_h + 1.0), &body_st);
     y += body_h + 10.0;
     let button = match ask {
-        // Dynamic Atrio: nothing to sign in to until Atrio connects (phase 2).
-        Ask::SignIn => None,
-        Ask::Code => Some(("Show the sign-in code", None, PillStyle::Primary(palette::ORANGE))),
-        Ask::NoApps => Some(("Open oyenza.app", Some(Icon::Open), PillStyle::Primary(palette::ORANGE))),
+        Ask::SignIn => Some(("Conectar con Atrio", None, PillStyle::Primary(st.accent))),
+        Ask::Code => Some(("Abrir Atrio", Some(Icon::Open), PillStyle::Primary(st.accent))),
+        Ask::NoApps => Some(("Abrir Atrio", Some(Icon::Open), PillStyle::Primary(st.accent))),
         Ask::Failed => Some(("Reintentar", None, PillStyle::Utility)),
         Ask::Waiting => None,
     };
@@ -239,8 +242,14 @@ fn draw_ask(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f32)>, 
             st.oyenza.from_today = true;
             st.cmd(Command::Oyenza(OyenzaCmd::SignIn));
         }
-        Ask::Code => st.cmd(Command::SetPage(PageKind::Oyenza)),
-        Ask::NoApps => st.cmd(Command::OpenUrl(APPS_URL.into())),
+        Ask::Code => {
+            let url = match &st.oyenza.link {
+                OyenzaLink::Connecting { url, .. } if agenda::open_ok(url) => url.clone(),
+                _ => poni_core::oyenza::ATRIO.to_string() + "/isla",
+            };
+            st.cmd(Command::OpenUrl(url));
+        }
+        Ask::NoApps => st.cmd(Command::OpenUrl(poni_core::oyenza::ATRIO.into())),
         Ask::Failed => st.cmd(Command::Oyenza(OyenzaCmd::RefreshDay)),
         Ask::Waiting => {}
     }
@@ -630,11 +639,15 @@ fn draw_row(ui: &mut Ui, r: Rect, row: &agenda::Row, hovered: bool) {
             ui.c.fill_circle(mark.center(), MARK / 2.0, palette::ORANGE.with_alpha(0.2));
             ui.c.icon(Icon::Card, Rect::from_center(mark.center(), 11.0, 11.0), palette::ORANGE);
         }
-        m => {
-            if let Some(img) = logo(m) {
-                ui.c.image(&img, mark, 4.0);
+        m => match logo(m) {
+            Some(img) => ui.c.image(&img, mark, 4.0),
+            // Dynamic Atrio: no Google logos; a task or a post gets a mark of its own.
+            None => {
+                let (icon, color) = if row.detail == "Tarea" { (Icon::ListChecks, palette::GREEN) } else { (Icon::Calendar, CALENDAR_BLUE) };
+                ui.c.fill_circle(mark.center(), MARK / 2.0, color.with_alpha(0.2));
+                ui.c.icon(icon, Rect::from_center(mark.center(), 11.0, 11.0), color);
             }
-        }
+        },
     }
     let detail_st = TextStyle::footnote().tabular().color(palette::TEXT_DIM).right();
     let right = r.right() - ROW_INSET;
@@ -682,6 +695,10 @@ thread_local! {
 }
 
 fn logo(m: Mark) -> Option<Image> {
+    // Dynamic Atrio: the day comes from Atrio, not from Google's apps.
+    if !crate::state::upstream_features() {
+        return None;
+    }
     let i = match m {
         Mark::Calendar => 0,
         Mark::Gmail => 1,

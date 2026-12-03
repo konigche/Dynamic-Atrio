@@ -2057,18 +2057,25 @@ impl App {
                 self.ask_pro();
             }
             OyenzaEvent::Connecting { code, url, expires_in_s } => {
+                // Dynamic Atrio: the code shows on Today, and Atrio's page opens in the
+                // browser with the code filled in (only an Atrio page, never another link).
+                let atrio = !crate::state::upstream_features();
+                if atrio && poni_core::agenda::open_ok(&url) {
+                    shell::open(&url);
+                }
                 self.st.oyenza.link = OyenzaLink::Connecting { code, url, until: now + expires_in_s as f64 };
-                // Keep the code on screen while the person goes to oyenza.app.
+                // Keep the code on screen while the person goes to Atrio.
                 if self.st.oyenza.pinned_before.is_none() {
                     self.st.oyenza.pinned_before = Some(self.st.pinned);
                 }
                 self.st.pinned = true;
-                self.st.page = PageKind::Oyenza;
+                self.st.page = if atrio { PageKind::Today } else { PageKind::Oyenza };
                 self.expand();
             }
             OyenzaEvent::Connected { account } => {
                 self.end_sign_in();
-                self.st.notify(Icon::Check, palette::GREEN, "Connected to Oyenza", format!("as {account}"), 6.0, Some(NoticeAction::OpenPage(PageKind::Oyenza)));
+                let page = if crate::state::upstream_features() { PageKind::Oyenza } else { PageKind::Today };
+                self.st.notify(Icon::Check, palette::GREEN, "Conectada con Atrio", format!("como {account}"), 6.0, Some(NoticeAction::OpenPage(page)));
                 self.st.oyenza.link = OyenzaLink::Connected { account };
                 self.ask_pro();
                 // Signed in from the Today page: back to it, where the day comes in.
@@ -2162,7 +2169,7 @@ impl App {
                 // Signed out: an IELTS session ends, and the ladder was the account's.
                 self.ielts_off();
                 let (title, subtitle) =
-                    if by_server { ("Oyenza disconnected", "Sign in again in Settings") } else { ("Disconnected from Oyenza", "Sign in again any time in Settings") };
+                    if by_server { ("Atrio desconectó esta PC", "Vuelve a conectar desde Hoy") } else { ("Desconectada de Atrio", "Vuelve a conectar cuando quieras desde Hoy") };
                 self.st.notify(Icon::Unlink, palette::TEXT_DIM, title, subtitle, 6.0, None);
             }
         }
@@ -2478,7 +2485,7 @@ impl App {
             OyenzaSignIn => self.oyenza(OyenzaCmd::SignIn),
             OyenzaCancel => self.oyenza(OyenzaCmd::Cancel),
             OyenzaDisconnect => self.oyenza(OyenzaCmd::Disconnect),
-            OyenzaOpen => shell::open(oyenza::WEB),
+            OyenzaOpen => shell::open(if crate::state::upstream_features() { oyenza::WEB } else { oyenza::ATRIO }),
             // "Update to x…": the island opens on the Update sheet.
             Update => {
                 self.st.open_update();

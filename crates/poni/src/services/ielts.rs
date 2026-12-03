@@ -354,7 +354,7 @@ impl Calls {
     /// The key: the self-test's, or this PC's sign-in (read when first needed).
     fn key(&mut self) -> Option<String> {
         if self.key.is_none() {
-            self.key = crate::services::secret::load(&crate::paths::oyenza_link_path()).and_then(|s| oyenza::parse_link(&s)).map(|l| l.key);
+            self.key = crate::services::secret::load(&crate::paths::oyenza_link_path()).and_then(|s| oyenza::parse_link(&s)).filter(|_| oyenza::EXTRAS).map(|l| l.key);
         }
         self.key.clone()
     }
