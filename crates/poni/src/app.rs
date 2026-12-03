@@ -49,6 +49,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Not exported by windows-rs 0.58's WindowsAndMessaging module.
+/// Off until Dynamic Atrio has its own update feed (see where `updater` starts).
+const UPDATES_ON: bool = false;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
 const TIMER_HOVER: usize = 1;
@@ -71,6 +73,8 @@ const DROP_PEEK_EVERY_S: f64 = 30.0;
 const HOTKEY_PEEK: i32 = 1;
 /// Alt+Shift+S pauses and resumes the Script page's reading from any app.
 const HOTKEY_SCRIPT: i32 = 2;
+/// Ctrl+Alt+H: hide the island completely, or bring it back (Dynamic Atrio).
+const HOTKEY_HIDE: i32 = 3;
 /// Record pressed: how long the Record page says "Opening the recorder"
 /// without word from it (a cold start of the recorder takes a few seconds).
 const REC_OPENING_S: f64 = 15.0;
@@ -118,7 +122,7 @@ pub fn main_entry() -> i32 {
         std::env::set_var("PONI_HOME", &home);
     }
     crate::plog::init(paths::log_path());
-    pinfo!("Poni {} starting (args: {:?})", env!("CARGO_PKG_VERSION"), &args[1..]);
+    pinfo!("Dynamic Atrio {} starting (args: {:?})", env!("CARGO_PKG_VERSION"), &args[1..]);
     std::panic::set_hook(Box::new(|info| {
         perror!("panic: {info}");
     }));
@@ -127,7 +131,7 @@ pub fn main_entry() -> i32 {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
     // Single instance (the self-test may run next to a normal instance).
-    let mutex_name = if selftest_dir.is_some() { w!("Local\\Poni.Island.SelfTest") } else { w!("Local\\Poni.Island") };
+    let mutex_name = if selftest_dir.is_some() { w!("Local\\DynamicAtrio.Island.SelfTest") } else { w!("Local\\DynamicAtrio.Island") };
     let _mutex = unsafe { CreateMutexW(None, true, mutex_name) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         pinfo!("another instance is running; exiting");
@@ -154,7 +158,7 @@ pub fn main_entry() -> i32 {
         }
     };
     unsafe { OleUninitialize() };
-    pinfo!("Poni exiting with code {code}");
+    pinfo!("Dynamic Atrio exiting with code {code}");
     code
 }
 
@@ -344,7 +348,7 @@ fn run_deferred(d: Deferred) {
             let Some((helper, items)) = with_app(|app| {
                 // Right-clicked on the open island (the tray's menu leaves it as it is).
                 app.menu_open = app.expanded && app.hovering;
-                (app.helper, tray::menu_items(&app.st.settings, app.st.pinned, &app.st.oyenza.link, crate::services::recorder::installed(), crate::updates::menu_line(&app.st, app.updater.is_some())))
+                (app.helper, tray::menu_items(&app.st.settings, app.st.pinned, app.user_hidden, &app.st.oyenza.link, crate::services::recorder::installed(), crate::updates::menu_line(&app.st, app.updater.is_some())))
             }) else {
                 return;
             };
@@ -446,6 +450,11 @@ pub struct App {
     capture_next: bool,
     capture_rect: RECT,
     fullscreen_hidden: bool,
+    /// Hidden completely by the person (tray or Ctrl+Alt+H): the island is
+    /// off the screen as for a full-screen app, until they bring it back.
+    user_hidden: bool,
+    /// Ctrl+Alt+H is ours.
+    hide_hotkey: bool,
     /// The last full-screen state reported, hidden or not.
     fullscreen_on: bool,
     /// Step aside: the app windows at the top edge of the island's monitor
@@ -708,6 +717,8 @@ impl App {
             capture_next: false,
             capture_rect: RECT::default(),
             fullscreen_hidden: false,
+            user_hidden: false,
+            hide_hotkey: false,
             fullscreen_on: false,
             top_windows: Vec::new(),
             raises_left: 0,
@@ -793,8 +804,15 @@ impl App {
                 self.notes_restore();
             }
             self.try_add_tray();
+            if self.selftest.is_none() {
+                self.set_hide_hotkey(true);
+            }
             services::power::register_session(self.helper);
-            if !crate::autostart::packaged() {
+            // Dynamic Atrio: the upstream update file names Oyenza Studio's
+            // releases, so following it would install Oyenza Studio over this
+            // copy. Updates stay off until Atrio serves Dynamic Atrio's own
+            // feed (phase 2); `UPDATES_ON` turns them back on then.
+            if UPDATES_ON && !crate::autostart::packaged() {
                 self.updater = Some(crate::updates::Updater::start(paths::data_dir().join("update.json"), &mut self.st, crate::updates::unix_now()));
                 self.schedule_update();
                 self.fetch_setup();
@@ -822,6 +840,7 @@ impl App {
         self.frames = None;
         self.set_peek_hotkey(false);
         self.set_script_hotkey(false);
+        self.set_hide_hotkey(false);
         self.glass.stop(self.hwnd, &mut self.gfx);
         if let Some(p) = self.phone.take() {
             p.stop();
@@ -1501,6 +1520,10 @@ impl App {
             WM_HOTKEY if wp.0 == HOTKEY_PEEK as usize => {
                 self.toggle_readout();
                 self.request_frame();
+                Some(LRESULT(0))
+            }
+            WM_HOTKEY if wp.0 == HOTKEY_HIDE as usize => {
+                self.toggle_user_hidden();
                 Some(LRESULT(0))
             }
             WM_HOTKEY if wp.0 == HOTKEY_SCRIPT as usize => {
@@ -2399,6 +2422,7 @@ impl App {
             ToggleGamePeek => s.game_peek = !s.game_peek,
             ToggleSounds => s.sounds = !s.sounds,
             TogglePinned => self.st.pinned = !self.st.pinned,
+            ToggleHidden => self.toggle_user_hidden(),
             CentreIsland => s.island_x = None,
             RecordScreen => crate::services::recorder::record_screen(self.hwnd),
             ShowSettings => self.show_settings(&mut Vec::new()),
@@ -2997,7 +3021,7 @@ impl App {
     /// (peeks only), or once Alt+Shift+F hid it. Then nothing covers the game,
     /// and Windows sends its frames straight to the screen.
     fn fullscreen_hides(&self, now: f64) -> bool {
-        self.fullscreen_on && (self.st.settings.hide_in_fullscreen || (self.st.game.active && self.readout_away(now)))
+        self.user_hidden || self.fullscreen_on && (self.st.settings.hide_in_fullscreen || (self.st.game.active && self.readout_away(now)))
     }
 
     /// Show over games: the readout is off the screen. It stays unless the
@@ -3101,6 +3125,34 @@ impl App {
                 self.peek_hotkey = false;
             }
         }
+    }
+
+    /// Ctrl+Alt+H hides the island completely or brings it back, from any app.
+    fn set_hide_hotkey(&mut self, on: bool) {
+        if on == self.hide_hotkey {
+            return;
+        }
+        unsafe {
+            if on {
+                match RegisterHotKey(self.helper, HOTKEY_HIDE, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'H')) {
+                    Ok(()) => self.hide_hotkey = true,
+                    Err(e) => pwarn!("hide: Ctrl+Alt+H is taken ({e})"),
+                }
+            } else {
+                let _ = UnregisterHotKey(self.helper, HOTKEY_HIDE);
+                self.hide_hotkey = false;
+            }
+        }
+    }
+
+    /// Hide the island completely, or bring it back. Hidden, it goes off the
+    /// screen the way it does for a full-screen app (`apply_fullscreen`), so
+    /// it draws nothing and its notices wait until it is back.
+    fn toggle_user_hidden(&mut self) {
+        self.user_hidden = !self.user_hidden;
+        pinfo!("island {} by the person", if self.user_hidden { "hidden" } else { "shown" });
+        self.apply_fullscreen(clock::mono());
+        self.request_frame();
     }
 
     /// Alt+Shift+S belongs to Poni only while the Script page can read.

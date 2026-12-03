@@ -971,7 +971,8 @@ impl AppState {
     /// and the island answers the recorder, which then shows no bar or
     /// controls of its own (`WM_COPYDATA` on Windows, a message port on the Mac).
     pub fn record_on(&self) -> bool {
-        self.settings.recorder_on(self.recorder_ready())
+        // Dynamic Atrio: needs Oyenza Studio Recorder, a separate app of theirs.
+        false
     }
 
     /// The recorder is installed and has written to the island before
@@ -1012,19 +1013,22 @@ impl AppState {
 
     /// The Health add-on is on: the Health tab shows and the steps are asked for.
     pub fn health_on(&self) -> bool {
-        self.addon(poni_core::addons::HEALTH.id) == AddonStatus::Ready
+        // Dynamic Atrio: Oyenza's Health is gone (no Oyenza account here).
+        false
     }
 
     /// The Stocks add-on is on: the Stocks tab shows (its prices are asked
     /// for only while the page is on screen).
     pub fn stocks_on(&self) -> bool {
-        self.addon(poni_core::addons::STOCKS.id) == AddonStatus::Ready
+        // Dynamic Atrio: removed (Indonesia Stock Exchange only).
+        false
     }
 
     /// The Caffeine add-on is on: the Caffeine tab shows, and the island
     /// reminds of the day's last call.
     pub fn caffeine_on(&self) -> bool {
-        self.addon(poni_core::addons::CAFFEINE.id) == AddonStatus::Ready
+        // Dynamic Atrio: removed.
+        false
     }
 
     /// The Downloader add-on is on, with its tools in place, for an account
@@ -1050,7 +1054,8 @@ impl AppState {
     /// The IELTS add-on is on, and the server hasn't said the account is
     /// without Studio Pro: the IELTS tab shows (signed out, its sign-in card).
     pub fn ielts_on(&self) -> bool {
-        self.addon(poni_core::addons::IELTS.id) == AddonStatus::Ready && self.oyenza.pro != Some(false)
+        // Dynamic Atrio: removed (needed Oyenza's server).
+        false
     }
 
     /// AI usage is on: the AI tab shows and its readers may run. It takes an
@@ -1061,20 +1066,22 @@ impl AppState {
 
     /// The signed-in account has Studio Pro, as the server last said.
     pub fn studio_pro(&self) -> Option<bool> {
-        match self.oyenza.link {
-            OyenzaLink::Connected { .. } => self.oyenza.pro,
-            _ => Some(false),
-        }
+        // Dynamic Atrio: no Oyenza account and no paywall. What Pro gated
+        // runs on this PC (AI usage, the Downloader), so it is always on.
+        Some(true)
     }
 
     /// The Meeting notes add-on is on: the Notes tab shows.
     pub fn notes_on(&self) -> bool {
-        self.addon(poni_core::addons::MEETING_NOTES.id) == AddonStatus::Ready
+        // Dynamic Atrio: off until meeting notes are written up by Atrio
+        // instead of Oyenza's server (phase 2).
+        false
     }
 
     /// Prayer times is on and its places are read: the tab and reminders run.
     pub fn prayer_on(&self) -> bool {
-        self.addon(poni_core::addons::PRAYER_TIMES.id) == AddonStatus::Ready && self.prayer.places.is_some()
+        // Dynamic Atrio: removed.
+        false
     }
 
     /// The place the times are for, as the engine needs it, with the

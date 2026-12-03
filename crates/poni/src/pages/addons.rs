@@ -74,6 +74,7 @@ fn rows(st: &AppState) -> Vec<&'static Addon> {
     OFFERED
         .iter()
         .copied()
+        .filter(|a| addons::offered(a))
         .filter(|a| a.id != addons::SCREEN_RECORDER.id || st.recorder_ready())
         .filter(|a| a.id != addons::DOWNLOADER.id || st.downloader_offered)
         .collect()

@@ -375,26 +375,30 @@ pub const MEETING_NOTES: Addon = Addon {
 /// Every add-on, in the order the Add-ons page lists them.
 pub const ALL: [&Addon; 12] = [&PRAYER_TIMES, &JAPANESE_READINGS, &SCRIPT_READER, &SYSTEM, &HEALTH, &STOCKS, &CAFFEINE, &SCREEN_RECORDER, &AI_USAGE, &MEETING_NOTES, &IELTS, &DOWNLOADER];
 
+/// The add-ons Dynamic Atrio offers: the rest of [`ALL`] (prayer times,
+/// Japanese readings, Health, Stocks, Caffeine, the Oyenza recorder, meeting
+/// notes through Oyenza's server, IELTS) stay in the code but are never
+/// listed, switched on or run.
+pub fn offered(a: &Addon) -> bool {
+    [SCRIPT_READER.id, SYSTEM.id, AI_USAGE.id, DOWNLOADER.id].contains(&a.id)
+}
+
 /// Whether Japanese readings switch themselves on for a song whose kanji went
 /// unread for want of them (`wants`): only while the person reads
 /// pronunciations, and only if they never switched the add-on on or off
 /// themselves (one switched off by hand stays off).
 pub fn ja_switches_on(settings: &Settings, wants: bool) -> bool {
-    wants && settings.lyrics_pronunciation && settings.addon_unset(JAPANESE_READINGS.id)
+    // Dynamic Atrio: Japanese readings are not offered.
+    let _ = (wants, settings);
+    false
 }
 
 /// What the Music page says under a Japanese song whose kanji went unread for
 /// want of Japanese readings, by where that add-on stands, and whether a
 /// click gets it (switches it on). None once it's in place.
-pub fn ja_offer(status: Status) -> Option<(String, bool)> {
-    match status {
-        Status::Off => Some((format!("Romaji for kanji: get Japanese readings ({})", fmt_bytes(JAPANESE_READINGS.size())), true)),
-        Status::Checking => Some(("Checking Japanese readings\u{2026}".to_string(), false)),
-        Status::Downloading { done, total } => Some((format!("Getting Japanese readings \u{b7} {} of {}", fmt_bytes(done), fmt_bytes(total)), false)),
-        Status::Waiting => Some(("Japanese readings download once you're online".to_string(), false)),
-        Status::Failed | Status::Unpinned => Some(("Japanese readings didn't download: see Add-ons".to_string(), false)),
-        Status::Ready => None,
-    }
+pub fn ja_offer(_status: Status) -> Option<(String, bool)> {
+    // Dynamic Atrio: Japanese readings are not offered.
+    None
 }
 
 /// Where an add-on stands, as the Add-ons page shows it.
@@ -455,21 +459,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn japanese_readings_switch_on_once_for_a_song_that_needs_them() {
-        let mut s = Settings::default();
-        assert!(ja_switches_on(&s, true), "the first Japanese song with unread kanji");
-        assert!(!ja_switches_on(&s, false), "a song that reads without them");
-        s.lyrics_pronunciation = false;
-        assert!(!ja_switches_on(&s, true), "pronunciations off: nothing to read them for");
-        s.lyrics_pronunciation = true;
-        s.set_addon(JAPANESE_READINGS.id, true);
-        assert!(!ja_switches_on(&s, true), "already on");
-        s.set_addon(JAPANESE_READINGS.id, false);
-        assert!(!ja_switches_on(&s, true), "switched off by hand: stays off");
-        // Another add-on's switch doesn't count as an answer.
-        let mut s = Settings::default();
-        s.set_addon(PRAYER_TIMES.id, false);
-        assert!(ja_switches_on(&s, true));
+    fn japanese_readings_never_switch_on() {
+        // Dynamic Atrio doesn't offer Japanese readings.
+        let s = Settings::default();
+        assert!(!ja_switches_on(&s, true));
     }
 
     #[test]
@@ -570,15 +563,14 @@ mod tests {
     }
 
     #[test]
-    fn the_music_page_offers_japanese_readings_until_they_are_here() {
-        assert_eq!(ja_offer(Status::Off), Some(("Romaji for kanji: get Japanese readings (3.8 MB)".to_string(), true)));
-        let (line, click) = ja_offer(Status::Downloading { done: 1_700_000, total: JAPANESE_READINGS.size() }).unwrap();
-        assert_eq!(line, "Getting Japanese readings · 1.7 MB of 3.8 MB");
-        assert!(!click);
-        for s in [Status::Checking, Status::Waiting, Status::Failed] {
-            assert!(ja_offer(s).is_some_and(|(_, click)| !click), "{s:?} says where it stands, nothing to click");
-        }
-        assert_eq!(ja_offer(Status::Ready), None);
+    fn the_music_page_never_offers_japanese_readings() {
+        assert_eq!(ja_offer(Status::Off), None);
+    }
+
+    #[test]
+    fn dynamic_atrio_offers_four_add_ons() {
+        let ids: Vec<&str> = ALL.iter().filter(|a| offered(a)).map(|a| a.id).collect();
+        assert_eq!(ids, ["script", "system", "ai", "downloader"]);
     }
 
     #[test]
@@ -697,7 +689,7 @@ mod tests {
         assert!(!s.is_on() && s.progress().is_none());
         assert_eq!(s.line(&SOON, false), "This version can't get its files yet, so it stays off.");
         assert_eq!(s.line(&SOON, true), s.line(&SOON, false));
-        assert!(ja_offer(s).is_some_and(|(_, click)| !click));
+        assert!(ja_offer(s).is_none());
     }
 
     #[test]

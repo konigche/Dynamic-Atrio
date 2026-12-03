@@ -259,6 +259,8 @@ impl Section {
             Section::Prayer => st.prayer_on(),
             Section::Caffeine => st.caffeine_on(),
             Section::Ai => st.ai_usage_on(),
+            // Dynamic Atrio: no Oyenza account.
+            Section::Oyenza => false,
             _ => true,
         }
     }

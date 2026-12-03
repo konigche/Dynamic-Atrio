@@ -17,9 +17,9 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITH
 use windows::Win32::System::Registry::*;
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-const VALUE: PCWSTR = w!("Poni");
+const VALUE: PCWSTR = w!("DynamicAtrio");
 /// The StartupTask TaskId in installer/msix/AppxManifest.xml.
-const TASK_ID: &str = "PoniStartup";
+const TASK_ID: &str = "DynamicAtrioStartup";
 /// Startup-task calls answer in milliseconds; never let one hang the UI thread.
 const TASK_TIMEOUT: Duration = Duration::from_secs(2);
 
