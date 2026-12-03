@@ -18,7 +18,7 @@ concurrency:
 
 env:
   # Keep in sync with Cargo.toml's workspace version, installer/poni.nsi and installer/poni.iss.
-  PONI_VERSION: "0.2.31"
+  PONI_VERSION: "0.1.0"
 
 jobs:
   core:
@@ -553,7 +553,7 @@ jobs:
           if (-not $iscc) { Write-Error "ISCC.exe not found after installing Inno Setup"; exit 1 }
           & $iscc "/DAppVersion=$env:PONI_VERSION" installer\poni.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-Item "dist\Oyenza-Studio-Setup-$env:PONI_VERSION.exe" | Format-List Name, Length
+          Get-Item "dist\Dynamic-Atrio-Setup-$env:PONI_VERSION.exe" | Format-List Name, Length
 
       - name: Upload screenshots and logs
         if: always()
@@ -588,7 +588,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: poni-setup-inno
-          path: dist/Oyenza-Studio-Setup-${{ env.PONI_VERSION }}.exe
+          path: dist/Dynamic-Atrio-Setup-${{ env.PONI_VERSION }}.exe
           if-no-files-found: error
 
   # The three machines' screenshots and logs as one poni-screens download,
@@ -622,37 +622,33 @@ jobs:
           sudo apt-get install -y -qq nsis zip > /dev/null
           makensis -V2 -DEXE="$PWD/dist/poni.exe" -DOUTDIR="$PWD/dist" installer/poni.nsi
           # Portable build inside its own folder, as tools/package.sh makes it.
-          ( cd dist && mkdir Poni && cp poni.exe ../THIRD-PARTY-NOTICES.txt Poni/ && zip -qr "Oyenza-Studio-$PONI_VERSION-portable.zip" Poni && rm -rf Poni )
+          ( cd dist && mkdir DynamicAtrio && cp poni.exe ../THIRD-PARTY-NOTICES.txt DynamicAtrio/ && zip -qr "Dynamic-Atrio-$PONI_VERSION-portable.zip" DynamicAtrio && rm -rf DynamicAtrio )
           ls -la dist
       # The download against tools/weight-budget.json (the Windows job's smoke
       # run weighs memory, CPU and wake-ups).
       - name: Weight check, download size
-        run: tools/ci-weight-download.sh "dist/Oyenza-Studio-Setup-$PONI_VERSION.exe"
+        run: tools/ci-weight-download.sh "dist/Dynamic-Atrio-Setup-$PONI_VERSION.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: oyenza-studio-setup
+          name: dynamic-atrio-setup
           path: |
-            dist/Oyenza-Studio-Setup-${{ env.PONI_VERSION }}.exe
-            dist/Oyenza-Studio-${{ env.PONI_VERSION }}-portable.zip
+            dist/Dynamic-Atrio-Setup-${{ env.PONI_VERSION }}.exe
+            dist/Dynamic-Atrio-${{ env.PONI_VERSION }}-portable.zip
           if-no-files-found: error
 
   install-test:
-    name: Install over 0.1.1, check and uninstall (Windows)
+    name: Install, check and uninstall (Windows)
     needs: installer
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: oyenza-studio-setup
+          name: dynamic-atrio-setup
           path: dist
-      - name: Fetch the release to upgrade from
-        shell: pwsh
-        # 0.1.1 is the installer people have today; the check upgrades from it.
-        run: Invoke-WebRequest -Uri "https://github.com/lucacadalora/oyenza-studio/releases/download/v0.1.1/Poni-Setup-0.1.1.exe" -OutFile previous-setup.exe
       - name: Install, check, uninstall
         shell: pwsh
-        run: ./tools/ci-installer.ps1 -Setup "dist\Oyenza-Studio-Setup-$env:PONI_VERSION.exe" -Version $env:PONI_VERSION -Previous previous-setup.exe -Out installer-out
+        run: ./tools/ci-installer.ps1 -Setup "dist\Dynamic-Atrio-Setup-$env:PONI_VERSION.exe" -Version $env:PONI_VERSION -Out installer-out
       - name: Upload screenshots and results
         if: always()
         uses: actions/upload-artifact@v4
@@ -720,27 +716,23 @@ jobs:
         run: test "$GITHUB_REF_NAME" = "v$PONI_VERSION"
       - uses: actions/download-artifact@v4
         with:
-          name: oyenza-studio-setup
+          name: dynamic-atrio-setup
           path: dist
-      # Oyen-Poni-Setup.exe is the fixed name before the rename (0.1.2 to the last 0.1.x). Links to it are
-      # out there (oyenza.com, shared links, old README copies), so every release keeps carrying it.
       - name: Copy the installer to the fixed names the download links use
         run: |
-          cp "dist/Oyenza-Studio-Setup-$PONI_VERSION.exe" dist/Oyenza-Studio-Setup.exe
-          cp "dist/Oyenza-Studio-Setup-$PONI_VERSION.exe" dist/Oyen-Poni-Setup.exe
+          cp "dist/Dynamic-Atrio-Setup-$PONI_VERSION.exe" dist/Dynamic-Atrio-Setup.exe
       - name: Publish as the latest release
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          name: Oyenza Studio ${{ env.PONI_VERSION }}
+          name: Dynamic Atrio ${{ env.PONI_VERSION }}
           body_path: docs/release-notes/${{ github.ref_name }}.md
           prerelease: false
           make_latest: "true"
           files: |
-            dist/Oyenza-Studio-Setup-${{ env.PONI_VERSION }}.exe
-            dist/Oyenza-Studio-Setup.exe
-            dist/Oyen-Poni-Setup.exe
-            dist/Oyenza-Studio-${{ env.PONI_VERSION }}-portable.zip
+            dist/Dynamic-Atrio-Setup-${{ env.PONI_VERSION }}.exe
+            dist/Dynamic-Atrio-Setup.exe
+            dist/Dynamic-Atrio-${{ env.PONI_VERSION }}-portable.zip
           fail_on_unmatched_files: true
       - name: What a tag would publish (dry run, nothing is published)
         if: github.event_name != 'push'
@@ -753,10 +745,10 @@ jobs:
           {
             echo "### Release dry run: nothing was published"
             echo
-            echo "A \`v$PONI_VERSION\` tag would publish **Oyenza Studio $PONI_VERSION** as the latest release, with \`$notes\` as its text and these files:"
+            echo "A \`v$PONI_VERSION\` tag would publish **Dynamic Atrio $PONI_VERSION** as the latest release, with \`$notes\` as its text and these files:"
             echo
             echo '```'
-            (cd dist && sha256sum "Oyenza-Studio-Setup-$PONI_VERSION.exe" Oyenza-Studio-Setup.exe Oyen-Poni-Setup.exe "Oyenza-Studio-$PONI_VERSION-portable.zip" && ls -l "Oyenza-Studio-Setup-$PONI_VERSION.exe" Oyenza-Studio-Setup.exe Oyen-Poni-Setup.exe "Oyenza-Studio-$PONI_VERSION-portable.zip")
+            (cd dist && sha256sum "Dynamic-Atrio-Setup-$PONI_VERSION.exe" Dynamic-Atrio-Setup.exe "Dynamic-Atrio-$PONI_VERSION-portable.zip" && ls -l "Dynamic-Atrio-Setup-$PONI_VERSION.exe" Dynamic-Atrio-Setup.exe "Dynamic-Atrio-$PONI_VERSION-portable.zip")
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 

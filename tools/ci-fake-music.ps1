@@ -30,7 +30,7 @@ try {
     $d = $smtc.DisplayUpdater
     $d.Type = [Windows.Media.MediaPlaybackType]::Music
     $d.MusicProperties.Title = "Weight check"
-    $d.MusicProperties.Artist = "Oyenza Studio CI"
+    $d.MusicProperties.Artist = "Dynamic Atrio CI"
     $d.Update()
 
     $t = New-Object Windows.Media.SystemMediaTransportControlsTimelineProperties

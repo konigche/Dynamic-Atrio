@@ -53,7 +53,7 @@ public static class TouchNative {
     // The island's window, in screen pixels (empty if it isn't there).
     public static RECT IslandRect() {
         RECT r = new RECT();
-        IntPtr h = FindWindow("Poni.Island", null);
+        IntPtr h = FindWindow("DynamicAtrio.Island", null);
         if (h != IntPtr.Zero) GetWindowRect(h, out r);
         return r;
     }
@@ -242,7 +242,7 @@ $wr = [TouchNative]::IslandRect()
 Expect "island-window" (($wr.Right - $wr.Left) -gt (Px 100)) "$($wr.Right - $wr.Left)x$($wr.Bottom - $wr.Top) px"
 
 # Open = the open card takes the mouse 200 DIPs right of centre, 100 down.
-function IsOpen { [TouchNative]::ClassAt($cx + (Px 200), (Px 100)) -eq "Poni.Island" }
+function IsOpen { [TouchNative]::ClassAt($cx + (Px 200), (Px 100)) -eq "DynamicAtrio.Island" }
 
 # One tap; returns what the probe got (empty: nothing reached it).
 function Tap([int]$x, [int]$y) {

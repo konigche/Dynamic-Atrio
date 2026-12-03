@@ -99,7 +99,7 @@ $diff = MeanDiff $before $after
 "difference at the island's spot: $([Math]::Round($diff, 2)) (0..255)" | Tee-Object -FilePath $metrics -Append
 
 $on = ClassAt $cx 4
-Expect "island-takes-mouse" ($on -eq "Poni.Island") "window at ($cx, 4) = '$on'"
+Expect "island-takes-mouse" ($on -eq "DynamicAtrio.Island") "window at ($cx, 4) = '$on'"
 
 $log = Join-Path $env:PONI_HOME "cache\poni.log"
 $lines = if (Test-Path $log) { Get-Content $log } else { @() }

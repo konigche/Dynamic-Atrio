@@ -29,10 +29,21 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 /// (Health, Stocks, Caffeine, IELTS, Meeting notes, Prayer times, the
 /// recorder, the Oyenza account and its Pro paywall). Their code stays until
 /// a cleanup PR deletes it, so its own tests switch them back on for their
-/// thread with [`with_upstream_features`]; the app never does.
+/// thread with [`with_upstream_features`], and the self-test (`--selftest`,
+/// which drives every page in the code) for its run. The app itself never
+/// does.
+#[cfg(not(test))]
+static UPSTREAM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 #[cfg(not(test))]
 pub fn upstream_features() -> bool {
-    false
+    UPSTREAM.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// For the self-test run only: upstream's pages and add-ons come back.
+#[cfg(not(test))]
+pub fn upstream_features_for_selftest() {
+    UPSTREAM.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 #[cfg(test)]
@@ -49,6 +60,11 @@ pub fn upstream_features() -> bool {
 #[cfg(test)]
 pub fn with_upstream_features() {
     UPSTREAM.with(|u| u.set(true));
+}
+
+#[cfg(test)]
+pub fn upstream_features_for_selftest() {
+    with_upstream_features();
 }
 
 #[derive(Clone, Debug)]
@@ -1531,7 +1547,8 @@ mod tests {
         let said = alerts::changes(Some(&read(0.7)), &read(1.0), st.unix, &st.usage_alert_cfg());
         let n = usage_notice(&said[0], st.accent, 0.0);
         assert_eq!((n.title.as_str(), n.color), ("Claude Code: 5-hour agotado", palette::ORANGE));
-        assert!(n.subtitle.starts_with("Se reinicia 2:20 PM \u{b7} "), "{}", n.subtitle);
+        // "Se reinicia 2:20 PM" and the nudge don't fit one line: the nudge alone.
+        assert_eq!(n.subtitle, "Keep going on Oyenza Inference");
         // ...and one getting close (the self-test's `ai-notice` reads the same way).
         let said = alerts::changes(Some(&read(0.7)), &read(0.9), st.unix, &st.usage_alert_cfg());
         let n = usage_notice(&said[0], st.accent, 0.0);

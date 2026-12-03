@@ -116,6 +116,9 @@ pub fn main_entry() -> i32 {
         return services::frames::allow_main(args.get(i + 1).map_or("", String::as_str));
     }
     let selftest_dir = args.iter().position(|a| a == "--selftest").map(|i| args.get(i + 1).cloned().unwrap_or_else(|| "selftest-out".into()));
+    if selftest_dir.is_some() {
+        crate::state::upstream_features_for_selftest();
+    }
     if let Some(dir) = &selftest_dir {
         let home = std::path::Path::new(dir).join("home");
         let _ = std::fs::remove_dir_all(&home);
