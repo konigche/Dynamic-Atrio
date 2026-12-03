@@ -6,7 +6,7 @@
 //! limit (its name, when it resets, a bar and how much is used; "in 2 h 10
 //! min" under the pointer); money left and spent; Oyenza Inference's last
 //! days as small bars. Numbers read from the app's own log, or a while ago,
-//! say so ("From Codex's log, 2 h ago"). A trouble says what's wrong in
+//! say so ("Del registro de Codex, hace 2 h"). A trouble says what's wrong in
 //! plain words with the one button that fixes it (Add key, Connect, Try
 //! again), and a plan that ran out points to Oyenza Inference. A service
 //! that isn't on this computer (or has no key) has no card unless the
@@ -235,7 +235,7 @@ fn top(ui: &mut Ui, st: &mut AppState, r: Rect) {
     let status = if busy {
         CHECKING.to_string()
     } else {
-        st.usage.readings.values().map(|r| r.checked_at).max().map(|t| format!("Updated {}", clock_at(st, t))).unwrap_or_default()
+        st.usage.readings.values().map(|r| r.checked_at).max().map(|t| format!("Actualizado {}", clock_at(st, t))).unwrap_or_default()
     };
     let x = row.right() + 16.0;
     let room = refresh.x - 8.0 - x;
@@ -396,7 +396,7 @@ fn parts(st: &AppState, id: ProviderId) -> Vec<Part> {
     let age = (now - snap.as_of).max(0);
     let note = match snap.source {
         Source::Local => Some(format!("Del registro de {}, {}", id.name(), ago(age))),
-        Source::Online if age > OLD_S || trouble.is_some() => Some(format!("Updated {}", ago(age))),
+        Source::Online if age > OLD_S || trouble.is_some() => Some(format!("Actualizado {}", ago(age))),
         Source::Online => None,
     };
     out.extend(note.map(Part::Note));
@@ -447,18 +447,18 @@ fn words(id: ProviderId, t: &Trouble) -> Words {
     // Claude Code signs in from here: its own `claude auth login`, or the
     // Claude app, which signs it in too (`UsageCmd::SignIn`).
     let sign_in = (id == ProviderId::Claude).then(|| Act { label: "Iniciar sesión".into(), does: Does::SignIn });
-    let where_ = if id == ProviderId::Claude { format!("{name} or the Claude app") } else { name.to_string() };
+    let where_ = if id == ProviderId::Claude { format!("{name} o la app de Claude") } else { name.to_string() };
     match t {
         Trouble::NotFound => w("No está en esta computadora".into(), format!("Inicia sesión en {name} aquí y aparece su plan"), "No está en esta computadora".into(), None),
         Trouble::SignedOut => w("Sin sesión".into(), format!("Inicia sesión en {where_} en esta computadora"), format!("Sesión cerrada en {name}"), sign_in),
         Trouble::Expired => w("Sesión vencida".into(), format!("Abre {where_} una vez para refrescar"), format!("Abre {name} una vez para refrescar"), sign_in),
         Trouble::NeedsKey => w("Necesita clave".into(), format!("Agrega tu clave de {name} para ver tu plan"), "Necesita clave".into(), Act::new("Agregar clave", Does::Key)),
-        Trouble::Refused if key => w("Clave no aceptada".into(), format!("{name} refused the key. Check it, or make a new one"), "Clave no aceptada".into(), Act::new("Cambiar clave", Does::Key)),
+        Trouble::Refused if key => w("Clave no aceptada".into(), format!("{name} rechazó la clave. Revísala o crea una nueva"), "Clave no aceptada".into(), Act::new("Cambiar clave", Does::Key)),
         Trouble::Refused => w("Sesión no aceptada".into(), format!("Vuelve a iniciar sesión en {where_} en esta computadora"), format!("Vuelve a iniciar sesión en {name}"), sign_in),
         Trouble::Disabled => {
             let page = usage_page(id);
             let act = Act::new(format!("Abrir {}", host(page)), Does::Url(page.into()));
-            w("Cuenta desactivada".into(), format!("{name} switched this account off"), "Cuenta desactivada".into(), act)
+            w("Cuenta desactivada".into(), format!("{name} desactivó esta cuenta"), "Cuenta desactivada".into(), act)
         }
         Trouble::Busy { retry_after_s } => {
             let when = soon(*retry_after_s);
@@ -843,7 +843,7 @@ fn empty(ui: &mut Ui, st: &mut AppState, r: Rect) {
     let ids = ProviderId::ALL.into_iter().filter(|id| *id != ProviderId::Oyenza);
     let found: Vec<ProviderId> = ids.clone().filter(|id| !usage::pace::typed_key_only(&usage::provider(*id).wants(&dirs), false)).collect();
     let keyed: Vec<ProviderId> = ids.filter(|id| usage::provider(*id).takes_key().is_some()).collect();
-    let mut body = format!("La isla busca {} en esta computadora.", names(&found, "and"));
+    let mut body = format!("La isla busca {} en esta computadora.", names(&found, "y"));
     if !keyed.is_empty() {
         body.push_str(&format!(" Agrega una clave para {}.", names(&keyed, "or")));
     }
@@ -1376,7 +1376,7 @@ fn resets_words(st: &AppState, at: i64) -> (String, Option<String>) {
     }
 }
 
-/// "in 40 min", "in 2 h 10 min", "in 3 days".
+/// "en 40 min", "en 2 h 10 min", "en 3 días".
 fn in_words(secs: i64) -> String {
     let m = (secs.max(0) + 59) / 60;
     match m {
@@ -1393,15 +1393,15 @@ fn in_words(secs: i64) -> String {
     }
 }
 
-/// "just now", "5 min ago", "2 h ago", "yesterday", "3 days ago".
+/// "hace un momento", "hace 5 min", "hace 2 h", "ayer", "hace 3 días".
 fn ago(secs: i64) -> String {
     let m = secs.max(0) / 60;
     match m {
         0 => "hace un momento".into(),
-        1..=59 => format!("{m} min ago"),
-        60..=1439 => format!("{} h ago", m / 60),
-        1440..=2879 => "yesterday".into(),
-        _ => format!("{} days ago", m / 1440),
+        1..=59 => format!("hace {m} min"),
+        60..=1439 => format!("hace {} h", m / 60),
+        1440..=2879 => "ayer".into(),
+        _ => format!("hace {} días", m / 1440),
     }
 }
 
@@ -1650,13 +1650,13 @@ mod tests {
         s.windows.push(Window::new(usage::WindowKind::Session, "5-hour", 0.4));
         read(&mut st, ProviderId::Codex, Some(s.clone()), Some(Trouble::Expired));
         let p = parts(&st, ProviderId::Codex);
-        assert!(p.contains(&Part::Note("From Codex's log, 2 h ago".into())), "{p:?}");
-        assert!(p.contains(&Part::Warn("Open Codex once to refresh".into(), None)), "{p:?}");
+        assert!(p.contains(&Part::Note("Del registro de Codex, hace 2 h".into())), "{p:?}");
+        assert!(p.contains(&Part::Warn("Abre Codex una vez para refrescar".into(), None)), "{p:?}");
         s.source = Source::Online;
         s.as_of = st.unix - 3 * 86_400;
         read(&mut st, ProviderId::Codex, Some(s), Some(Trouble::Offline));
         let p = parts(&st, ProviderId::Codex);
-        assert!(p.contains(&Part::Note("Updated 3 days ago".into())), "{p:?}");
+        assert!(p.contains(&Part::Note("Actualizado hace 3 días".into())), "{p:?}");
         assert!(matches!(p.last(), Some(Part::Warn(w, Some(Act { does: Does::Refresh, .. }))) if w == "Sin conexión"), "{p:?}");
     }
 
@@ -1665,16 +1665,16 @@ mod tests {
         let mut st = state();
         let sign_in = Some(Act { label: "Iniciar sesión".into(), does: Does::SignIn });
         for (t, title, line) in [
-            (Trouble::SignedOut, "Sin sesión", "Sign in to Claude Code or the Claude app on this computer"),
-            (Trouble::Expired, "Sesión vencida", "Open Claude Code or the Claude app once to refresh"),
-            (Trouble::Refused, "Sesión no aceptada", "Sign in to Claude Code or the Claude app again on this computer"),
+            (Trouble::SignedOut, "Sin sesión", "Inicia sesión en Claude Code o la app de Claude en esta computadora"),
+            (Trouble::Expired, "Sesión vencida", "Abre Claude Code o la app de Claude una vez para refrescar"),
+            (Trouble::Refused, "Sesión no aceptada", "Vuelve a iniciar sesión en Claude Code o la app de Claude en esta computadora"),
         ] {
             read(&mut st, ProviderId::Claude, None, Some(t));
             assert_eq!(parts(&st, ProviderId::Claude), [Part::Trouble { title: title.into(), line: line.into(), act: sign_in.clone() }]);
         }
         // Others keep their words, with no button (Kimi Code signs in in its own app).
         read(&mut st, ProviderId::Kimi, None, Some(Trouble::SignedOut));
-        assert_eq!(parts(&st, ProviderId::Kimi), [Part::Trouble { title: "Sin sesión".into(), line: "Sign in to Kimi Code on this computer".into(), act: None }]);
+        assert_eq!(parts(&st, ProviderId::Kimi), [Part::Trouble { title: "Sin sesión".into(), line: "Inicia sesión en Kimi Code en esta computadora".into(), act: None }]);
     }
 
     #[test]
@@ -1741,21 +1741,21 @@ mod tests {
                 }
             }
         }
-        assert_eq!(words(ProviderId::Codex, &Trouble::Busy { retry_after_s: Some(300) }).line, "Trying again in 5 min");
-        assert_eq!(words(ProviderId::Copilot, &Trouble::Disabled).act.map(|a| a.label), Some("Open github.com".into()));
+        assert_eq!(words(ProviderId::Codex, &Trouble::Busy { retry_after_s: Some(300) }).line, "Reintento en 5 min");
+        assert_eq!(words(ProviderId::Copilot, &Trouble::Disabled).act.map(|a| a.label), Some("Abrir github.com".into()));
     }
 
     #[test]
     fn times_and_numbers_read_plainly() {
         let st = state();
         // 12:00 in Jakarta now: 14:20 today, Thursday 09:00, a week on.
-        assert_eq!(resets_words(&st, st.unix + 2 * 3600 + 20 * 60), ("resets 14:20".into(), None));
-        assert_eq!(resets_words(&st, st.unix + 45 * 3600), ("resets Thu 09:00".into(), Some("resets Thu".into())));
-        assert_eq!(resets_words(&st, st.unix + 8 * 86_400).1, Some("resets 4 Nov".into()));
-        assert_eq!(in_words(2 * 3600 + 10 * 60), "in 2 h 10 min");
-        assert_eq!(in_words(40 * 60 - 5), "in 40 min");
-        assert_eq!(in_words(3 * 86_400 + 3600), "in 3 days");
-        assert_eq!((ago(30), ago(5 * 60), ago(2 * 3600 + 59), ago(30 * 3600), ago(4 * 86_400)), ("hace un momento".into(), "5 min ago".into(), "2 h ago".into(), "yesterday".into(), "4 days ago".into()));
+        assert_eq!(resets_words(&st, st.unix + 2 * 3600 + 20 * 60), ("se reinicia a las 14:20".into(), None));
+        assert_eq!(resets_words(&st, st.unix + 45 * 3600), ("se reinicia el Jue a las 09:00".into(), Some("se reinicia el Jue".into())));
+        assert_eq!(resets_words(&st, st.unix + 8 * 86_400).1, Some("se reinicia 4 nov".into()));
+        assert_eq!(in_words(2 * 3600 + 10 * 60), "en 2 h 10 min");
+        assert_eq!(in_words(40 * 60 - 5), "en 40 min");
+        assert_eq!(in_words(3 * 86_400 + 3600), "en 3 días");
+        assert_eq!((ago(30), ago(5 * 60), ago(2 * 3600 + 59), ago(30 * 3600), ago(4 * 86_400)), ("hace un momento".into(), "hace 5 min".into(), "hace 2 h".into(), "ayer".into(), "hace 4 días".into()));
         assert_eq!((pct(0.62), pct(0.8 - 1e-7), pct(1.4)), ("62%".into(), "80%".into(), "140%".into()));
         assert_eq!((group(1_250), tokens(1_234_567), tokens(820_400)), ("1,250".into(), "1.2M".into(), "820K".into()));
         assert_eq!(money_words(&Money::usd(4.2)), ("$4.20".into(), "left".into()));

@@ -286,7 +286,7 @@ fn row(st: &AppState, open: Option<PageKind>) -> Vec<PageKind> {
             PageKind::Record => st.record_on(),
             PageKind::Notifications => st.notifications_on(),
             // Dynamic Atrio: no Oyenza account, so no Oyenza tab.
-            PageKind::Oyenza => false,
+            PageKind::Oyenza if !crate::state::upstream_features() => false,
             p if p.hideable() => !st.tab_hidden(p) || open == Some(p),
             p => p.tabbed(),
         })
@@ -771,6 +771,7 @@ mod tests {
 
     #[test]
     fn the_row_is_the_island_s_own_pages_then_oyenza_then_the_plus() {
+        crate::state::with_upstream_features();
         // Music, then Today beside it; Focus where Today was; AI after it,
         // with Studio Pro; Oyenza last, signed in or not.
         use PageKind::*;
@@ -790,7 +791,23 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_atrio_has_no_oyenza_tab_and_no_hidden_features() {
+        // Signed out of Oyenza for good: AI shows, no Oyenza tab, and the
+        // hidden add-ons stay without a tab even when installed.
+        use PageKind::*;
+        let mut st = state();
+        assert_eq!(tabs(&st), [Media, Today, Shelf, Tasks, Focus, Ai, Addons]);
+        for id in ["health", "stocks", "caffeine", "ielts", "notes", "sholat"] {
+            st.addons.insert(id, poni_core::addons::Status::Ready);
+        }
+        assert_eq!(tabs(&st), [Media, Today, Shelf, Tasks, Focus, Ai, Addons]);
+        assert!(!st.health_on() && !st.stocks_on() && !st.caffeine_on() && !st.ielts_on() && !st.notes_on() && !st.prayer_on() && !st.record_on());
+        assert_eq!(st.studio_pro(), Some(true));
+    }
+
+    #[test]
     fn hidden_tabs_leave_the_row_but_not_while_their_page_is_open() {
+        crate::state::with_upstream_features();
         use PageKind::*;
         let mut st = state();
         st.settings.hidden_tabs = vec!["today".into(), "tasks".into(), "oyenza".into(), "addons".into()];
@@ -820,6 +837,7 @@ mod tests {
 
     #[test]
     fn settings_has_the_gear_not_a_tab() {
+        crate::state::with_upstream_features();
         let mut st = state();
         assert!(!tabs(&st).contains(&PageKind::Settings));
         assert!(tabs(&st).contains(&PageKind::Oyenza), "signed out it's where to sign in");
@@ -867,6 +885,7 @@ mod tests {
 
     #[test]
     fn ai_has_a_tab_only_with_studio_pro_and_never_makes_the_window_taller() {
+        crate::state::with_upstream_features();
         let mut st = state();
         assert!(!tabs(&st).contains(&PageKind::Ai), "signed out");
         st.oyenza.link = OyenzaLink::Connected { account: "a\u{2022}\u{2022}\u{2022}@example.com".into() };
@@ -886,6 +905,7 @@ mod tests {
 
     #[test]
     fn system_health_and_stocks_have_a_tab_only_while_their_add_ons_are_on() {
+        crate::state::with_upstream_features();
         for (page, addon) in [
             (PageKind::System, poni_core::addons::SYSTEM),
             (PageKind::Health, poni_core::addons::HEALTH),
@@ -926,6 +946,7 @@ mod tests {
 
     #[test]
     fn downloads_has_a_tab_only_with_studio_pro() {
+        crate::state::with_upstream_features();
         for (page, addon) in [(PageKind::Downloads, poni_core::addons::DOWNLOADER)] {
             let mut st = state();
             st.downloader_offered = true;
@@ -969,6 +990,7 @@ mod tests {
 
     #[test]
     fn prayer_has_a_tab_only_while_its_add_on_is_on_and_ready() {
+        crate::state::with_upstream_features();
         let mut st = state();
         assert!(!tabs(&st).contains(&PageKind::Prayer));
         st.addons.insert("sholat", poni_core::addons::Status::Ready);
@@ -984,6 +1006,7 @@ mod tests {
 
     #[test]
     fn ielts_has_a_tab_only_while_its_add_on_is_on_after_health() {
+        crate::state::with_upstream_features();
         use PageKind::{Addons, Health, Ielts, Oyenza};
         let mut st = state();
         assert!(!tabs(&st).contains(&Ielts), "off for everyone until switched on");
@@ -1019,6 +1042,7 @@ mod tests {
 
     #[test]
     fn record_has_a_tab_once_the_recorder_is_installed() {
+        crate::state::with_upstream_features();
         let mut st = state();
         assert!(!tabs(&st).contains(&PageKind::Record), "no recorder: no tab");
         st.recorder = true;

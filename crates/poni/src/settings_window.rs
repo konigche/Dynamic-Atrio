@@ -265,7 +265,7 @@ impl Section {
             Section::Caffeine => st.caffeine_on(),
             Section::Ai => st.ai_usage_on(),
             // Dynamic Atrio: no Oyenza account.
-            Section::Oyenza => false,
+            Section::Oyenza => crate::state::upstream_features(),
             _ => true,
         }
     }
@@ -1949,6 +1949,7 @@ mod tests {
 
     #[test]
     fn caffeine_has_a_section_only_while_its_add_on_is_on() {
+        crate::state::with_upstream_features();
         assert!(!sections(&state()).contains(&Section::Caffeine));
         let mut st = with_caffeine();
         let list = sections(&st);

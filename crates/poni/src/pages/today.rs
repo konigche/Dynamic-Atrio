@@ -959,11 +959,11 @@ mod tests {
     fn boot_labels() {
         let now = dt(2026, 10, 24, 10, 30); // Saturday
         let (full, short) = boot_label(&now, 3600, true).unwrap();
-        assert_eq!((full.as_str(), short.as_str()), ("Since 09:30", "Desde hoy"));
+        assert_eq!((full.as_str(), short.as_str()), ("Desde las 09:30", "Desde hoy"));
         let (full, short) = boot_label(&now, 5 * 86_400, true).unwrap();
-        assert_eq!((full.as_str(), short.as_str()), ("Since Mon 10:30", "Since Mon"));
+        assert_eq!((full.as_str(), short.as_str()), ("Desde el Lun a las 10:30", "Desde el Lun"));
         let (full, _) = boot_label(&now, 30 * 86_400, true).unwrap();
-        assert_eq!(full, "Since 24 Sep");
+        assert_eq!(full, "Desde 24 sep");
         assert!(boot_label(&LocalDateTime::default(), 10, true).is_none());
     }
 

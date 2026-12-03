@@ -74,7 +74,7 @@ fn rows(st: &AppState) -> Vec<&'static Addon> {
     OFFERED
         .iter()
         .copied()
-        .filter(|a| addons::offered(a))
+        .filter(|a| crate::state::upstream_features() || addons::offered(a))
         .filter(|a| a.id != addons::SCREEN_RECORDER.id || st.recorder_ready())
         .filter(|a| a.id != addons::DOWNLOADER.id || st.downloader_offered)
         .collect()
@@ -301,6 +301,7 @@ mod tests {
 
     #[test]
     fn every_row_offered_fits_the_page() {
+        crate::state::with_upstream_features();
         let mut st = AppState::new(Settings::default(), Store::default());
         let without = rows(&st).len();
         // Oyenza Studio Recorder installed, and signed in with Pro where the
@@ -319,6 +320,7 @@ mod tests {
 
     #[test]
     fn pro_add_ons_show_for_everyone_and_say_what_they_do_without_pro() {
+        crate::state::with_upstream_features();
         use poni_core::addons::{AI_USAGE, DOWNLOADER, IELTS, MEETING_NOTES, STOCKS};
         let connected = || OyenzaLink::Connected { account: "a\u{2022}\u{2022}\u{2022}@example.com".into() };
         let listed = |st: &AppState, id: &str| rows(st).iter().any(|a| a.id == id);

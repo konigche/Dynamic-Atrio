@@ -196,6 +196,7 @@ mod tests {
 
     #[test]
     fn it_shows_once_at_its_minute() {
+        crate::state::with_upstream_features();
         let mut st = state();
         let mut r = Reminder::default();
         let due = reminder(&st);
@@ -228,6 +229,7 @@ mod tests {
 
     #[test]
     fn nothing_at_all_while_the_add_on_or_its_switch_is_off() {
+        crate::state::with_upstream_features();
         let mut st = state();
         let due = reminder(&st);
         let mut off = st.settings.clone();
@@ -249,6 +251,7 @@ mod tests {
 
     #[test]
     fn late_it_still_shows_until_last_call_after_it_never() {
+        crate::state::with_upstream_features();
         let mut st = state();
         let due = reminder(&st);
         let call = due + REMIND_BEFORE;
@@ -291,6 +294,7 @@ mod tests {
 
     #[test]
     fn a_new_day_lets_drinks_older_than_two_weeks_go() {
+        crate::state::with_upstream_features();
         let mut st = state();
         let old = at(8, 0) - 20 * DAY;
         st.store.caffeine.drinks.insert(0, Drink { id: 99, at: old, kind: Kind::Tea, amount: 1, bean: None, mg: 47.0, name: String::new() });
@@ -302,6 +306,7 @@ mod tests {
 
     #[test]
     fn it_waits_for_another_notice_but_not_for_a_new_versions() {
+        crate::state::with_upstream_features();
         let mut st = state();
         let due = reminder(&st);
         let mut r = Reminder::default();
@@ -327,6 +332,7 @@ mod tests {
 
     #[test]
     fn it_follows_the_drinks_and_the_settings() {
+        crate::state::with_upstream_features();
         let mut st = state();
         let mut r = Reminder::default();
         r.tick(&mut st, true);
@@ -359,6 +365,7 @@ mod tests {
 
     #[test]
     fn the_app_wakes_for_its_minute_while_it_is_ahead() {
+        crate::state::with_upstream_features();
         let mut st = state();
         let due = reminder(&st);
         let mut r = Reminder::default();

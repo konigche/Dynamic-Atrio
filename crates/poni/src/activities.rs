@@ -1129,6 +1129,7 @@ mod tests {
 
     #[test]
     fn ok_on_the_prayer_countdown_gives_the_island_back_until_that_prayer() {
+        crate::state::with_upstream_features();
         use poni_core::prayer::Prayer;
         let (mut st, times) = before_ashar(8 * 60);
         // The countdown comes before the song...
@@ -1148,6 +1149,7 @@ mod tests {
 
     #[test]
     fn ok_with_no_countdown_running_puts_nothing_away() {
+        crate::state::with_upstream_features();
         let (mut st, _) = before_ashar(30 * 60);
         assert_eq!(prayer_countdown(&st), None);
         assert_eq!(st.prayer_countdown_ok(), None);
@@ -1179,6 +1181,7 @@ mod tests {
 
     #[test]
     fn a_notice_that_stays_waits_under_a_recording() {
+        crate::state::with_upstream_features();
         let mut st = AppState::new(Settings::default(), Store::default());
         st.recorder = true;
         st.store.recorder_island = true;
@@ -1247,6 +1250,7 @@ mod tests {
 
     #[test]
     fn downloads_show_while_nothing_else_is_live() {
+        crate::state::with_upstream_features();
         let mut st = with_downloads(AppState::new(Settings::default(), Store::default()), 1);
         assert_eq!(current_activity(&st), Some(Activity::Download));
         // Music and the timer keep the island while downloads run.

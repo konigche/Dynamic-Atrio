@@ -25,6 +25,32 @@ use studio_usage::alerts::{Alert, AlertCfg, AlertKind};
 use studio_usage::{ProviderId, Snapshot, Trouble};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+/// Dynamic Atrio hides what needed Oyenza's servers or does not fit Atrio
+/// (Health, Stocks, Caffeine, IELTS, Meeting notes, Prayer times, the
+/// recorder, the Oyenza account and its Pro paywall). Their code stays until
+/// a cleanup PR deletes it, so its own tests switch them back on for their
+/// thread with [`with_upstream_features`]; the app never does.
+#[cfg(not(test))]
+pub fn upstream_features() -> bool {
+    false
+}
+
+#[cfg(test)]
+thread_local! {
+    static UPSTREAM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub fn upstream_features() -> bool {
+    UPSTREAM.with(|u| u.get())
+}
+
+/// For a test of a hidden feature: this thread sees upstream's features.
+#[cfg(test)]
+pub fn with_upstream_features() {
+    UPSTREAM.with(|u| u.set(true));
+}
+
 #[derive(Clone, Debug)]
 pub struct MediaSession {
     /// AppUserModelId of the player (e.g. `Spotify.exe`, `Chrome`).
@@ -972,7 +998,7 @@ impl AppState {
     /// controls of its own (`WM_COPYDATA` on Windows, a message port on the Mac).
     pub fn record_on(&self) -> bool {
         // Dynamic Atrio: needs Oyenza Studio Recorder, a separate app of theirs.
-        false
+        upstream_features() && self.settings.recorder_on(self.recorder_ready())
     }
 
     /// The recorder is installed and has written to the island before
@@ -1014,21 +1040,21 @@ impl AppState {
     /// The Health add-on is on: the Health tab shows and the steps are asked for.
     pub fn health_on(&self) -> bool {
         // Dynamic Atrio: Oyenza's Health is gone (no Oyenza account here).
-        false
+        upstream_features() && self.addon(poni_core::addons::HEALTH.id) == AddonStatus::Ready
     }
 
     /// The Stocks add-on is on: the Stocks tab shows (its prices are asked
     /// for only while the page is on screen).
     pub fn stocks_on(&self) -> bool {
         // Dynamic Atrio: removed (Indonesia Stock Exchange only).
-        false
+        upstream_features() && self.addon(poni_core::addons::STOCKS.id) == AddonStatus::Ready
     }
 
     /// The Caffeine add-on is on: the Caffeine tab shows, and the island
     /// reminds of the day's last call.
     pub fn caffeine_on(&self) -> bool {
         // Dynamic Atrio: removed.
-        false
+        upstream_features() && self.addon(poni_core::addons::CAFFEINE.id) == AddonStatus::Ready
     }
 
     /// The Downloader add-on is on, with its tools in place, for an account
@@ -1055,7 +1081,7 @@ impl AppState {
     /// without Studio Pro: the IELTS tab shows (signed out, its sign-in card).
     pub fn ielts_on(&self) -> bool {
         // Dynamic Atrio: removed (needed Oyenza's server).
-        false
+        upstream_features() && self.addon(poni_core::addons::IELTS.id) == AddonStatus::Ready && self.oyenza.pro != Some(false)
     }
 
     /// AI usage is on: the AI tab shows and its readers may run. It takes an
@@ -1068,20 +1094,26 @@ impl AppState {
     pub fn studio_pro(&self) -> Option<bool> {
         // Dynamic Atrio: no Oyenza account and no paywall. What Pro gated
         // runs on this PC (AI usage, the Downloader), so it is always on.
-        Some(true)
+        if !upstream_features() {
+            return Some(true);
+        }
+        match self.oyenza.link {
+            OyenzaLink::Connected { .. } => self.oyenza.pro,
+            _ => Some(false),
+        }
     }
 
     /// The Meeting notes add-on is on: the Notes tab shows.
     pub fn notes_on(&self) -> bool {
         // Dynamic Atrio: off until meeting notes are written up by Atrio
         // instead of Oyenza's server (phase 2).
-        false
+        upstream_features() && self.addon(poni_core::addons::MEETING_NOTES.id) == AddonStatus::Ready
     }
 
     /// Prayer times is on and its places are read: the tab and reminders run.
     pub fn prayer_on(&self) -> bool {
         // Dynamic Atrio: removed.
-        false
+        upstream_features() && self.addon(poni_core::addons::PRAYER_TIMES.id) == AddonStatus::Ready && self.prayer.places.is_some()
     }
 
     /// The place the times are for, as the engine needs it, with the
@@ -1498,12 +1530,12 @@ mod tests {
         let read = |used| Snapshot { windows: vec![five(used)], ..Snapshot::new(ProviderId::Claude, st.unix, Source::Online) };
         let said = alerts::changes(Some(&read(0.7)), &read(1.0), st.unix, &st.usage_alert_cfg());
         let n = usage_notice(&said[0], st.accent, 0.0);
-        assert_eq!((n.title.as_str(), n.color), ("Claude Code: 5-hour used up", palette::ORANGE));
-        assert!(n.subtitle.starts_with("Resets 2:20 PM \u{b7} "), "{}", n.subtitle);
+        assert_eq!((n.title.as_str(), n.color), ("Claude Code: 5-hour agotado", palette::ORANGE));
+        assert!(n.subtitle.starts_with("Se reinicia 2:20 PM \u{b7} "), "{}", n.subtitle);
         // ...and one getting close (the self-test's `ai-notice` reads the same way).
         let said = alerts::changes(Some(&read(0.7)), &read(0.9), st.unix, &st.usage_alert_cfg());
         let n = usage_notice(&said[0], st.accent, 0.0);
-        assert_eq!((n.title.as_str(), n.subtitle.as_str(), n.color), ("Claude Code: 90% of 5-hour", "Resets 2:20 PM", st.accent));
+        assert_eq!((n.title.as_str(), n.subtitle.as_str(), n.color), ("Claude Code: 90% de 5-hour", "Se reinicia 2:20 PM", st.accent));
         // A refused or switched-off inference key: no nudge to a dead end.
         for t in [Trouble::Refused, Trouble::Disabled] {
             st.usage.readings.insert(ProviderId::Oyenza, Reading { snapshot: None, trouble: Some(t), checked_at: st.unix });

@@ -474,7 +474,7 @@ mod tests {
                     ("Ocultar".to_string(), MenuCmd::SetHideFullscreen(true), hide),
                     ("Quedarse encima".to_string(), MenuCmd::SetHideFullscreen(false), !hide),
                     ("Mostrar FPS, GPU y CPU sobre juegos".to_string(), MenuCmd::ToggleGameStats, false),
-                    ("Only for a few seconds (no added delay)".to_string(), MenuCmd::ToggleGamePeek, false),
+                    ("Solo unos segundos (sin retraso extra)".to_string(), MenuCmd::ToggleGamePeek, false),
                 ]
             );
         }
