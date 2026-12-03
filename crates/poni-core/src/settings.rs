@@ -28,8 +28,9 @@ pub enum Theme {
     /// The plain black island.
     #[default]
     Classic,
-    /// Oyen, the Oyenza cat, lives in the island: he peeks over its edge
-    /// while it rests, bobs to the music and takes Oyen's orange as accent.
+    /// Crema (upstream's Oyen theme, kept under its old key so settings
+    /// carry over): warm cream paper, espresso ink, orange accent. Dynamic
+    /// Atrio draws it without the Oyen cat, whose character isn't MIT.
     Oyen,
     /// Liquid glass: the island bends, frosts and tints what's under it.
     Glass,
@@ -43,6 +44,12 @@ pub enum Theme {
     /// that rolls from the house to the tree when night falls
     /// (`crates/studio-diorama`). Everything else is Pill's.
     Diorama,
+    /// Atrio by day: Atrio's linen ground, espresso ink and terracotta, in
+    /// DM Sans, hanging from the top edge like Classic.
+    AtrioDia,
+    /// Atrio by night: Atrio's espresso ground, cream ink and lighter
+    /// terracotta, in DM Sans.
+    AtrioNoche,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -492,8 +499,10 @@ mod tests {
             Theme::Glass => "glass",
             Theme::Pill => "pill",
             Theme::Diorama => "diorama",
+            Theme::AtrioDia => "atrio_dia",
+            Theme::AtrioNoche => "atrio_noche",
         };
-        for theme in [Theme::Classic, Theme::Oyen, Theme::Glass, Theme::Pill, Theme::Diorama] {
+        for theme in [Theme::Classic, Theme::Oyen, Theme::Glass, Theme::Pill, Theme::Diorama, Theme::AtrioDia, Theme::AtrioNoche] {
             let s = Settings { theme, ..Settings::default() };
             let j = serde_json::to_string(&s).unwrap();
             assert!(j.contains(&format!(r#""theme":"{}""#, name(theme))), "{theme:?}: {j}");

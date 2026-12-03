@@ -43,8 +43,12 @@ const SMALL_EYES: f64 = 1.19;
 const REST_CYCLE: f64 = 6.5;
 const BLINK_WINDOW: f64 = 0.4;
 
+/// Dynamic Atrio never draws Oyen: the Oyenza cat isn't covered by the MIT
+/// license (upstream README, License), so the Crema theme is his look
+/// without him.
 pub fn on(theme: Theme) -> bool {
-    theme == Theme::Oyen
+    let _ = theme;
+    false
 }
 
 /// Is a rest move (blink or ear flick) under way at `now`?

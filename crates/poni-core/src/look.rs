@@ -142,6 +142,57 @@ pub const OYEN: Look = Look {
     ],
 };
 
+/// Atrio's terracotta (`--color-brand-500`) and its night shade (`brand-400`).
+const ATRIO_TERRACOTTA: Color = Color::hex(0xC2633A);
+const ATRIO_TERRACOTTA_DEEP: Color = Color::hex(0x8E3F22);
+const ATRIO_TERRACOTTA_NIGHT: Color = Color::hex(0xD07E55);
+
+/// Atrio by day: the app's linen (`--color-zinc-50`), espresso ink
+/// (`zinc-900`), terracotta accent and DM Sans, with the status colours in
+/// the warm shades Atrio uses on linen.
+pub const ATRIO_DIA: Look = Look {
+    ground: Color::hex(0xF6EDE0),
+    ink: Color::hex(0x2C1F17),
+    accent: Some(ATRIO_TERRACOTTA),
+    border: Color::rgba(0.44, 0.30, 0.20, 0.20),
+    light: true,
+    font: Some("DM Sans"),
+    material: Material::Solid,
+    shape: Shape::Notch,
+    frame: None,
+    swaps: &[
+        Swap { from: ATRIO_TERRACOTTA, fill: ATRIO_TERRACOTTA, text: ATRIO_TERRACOTTA_DEEP },
+        Swap { from: palette::ORANGE, fill: ATRIO_TERRACOTTA, text: ATRIO_TERRACOTTA_DEEP },
+        Swap { from: palette::GREEN, fill: Color::hex(0x6F7D58), text: Color::hex(0x4E5A3C) },
+        Swap { from: palette::RED, fill: Color::hex(0xC0392B), text: Color::hex(0x9E2A1F) },
+        Swap { from: palette::BLUE, fill: Color::hex(0x3F6E8C), text: Color::hex(0x2E5670) },
+        Swap { from: palette::CYAN, fill: Color::hex(0x4F8A8B), text: Color::hex(0x356B6C) },
+        Swap { from: palette::PURPLE, fill: Color::hex(0x8A5A83), text: Color::hex(0x6B4366) },
+        Swap { from: palette::YELLOW, fill: Color::hex(0xE9B95A), text: Color::hex(0x9A6B12) },
+        Swap { from: palette::PINK, fill: Color::hex(0xC9667A), text: Color::hex(0xA2495D) },
+    ],
+};
+
+/// Atrio by night: the app's night ground (`--color-white` turned over,
+/// espresso), cream ink, the lighter terracotta, sage and ochre, in DM Sans.
+pub const ATRIO_NOCHE: Look = Look {
+    ground: Color::hex(0x1F1510),
+    ink: Color::hex(0xF4E9DA),
+    accent: Some(ATRIO_TERRACOTTA_NIGHT),
+    border: Color::rgba(0.957, 0.914, 0.855, 0.08),
+    light: false,
+    font: Some("DM Sans"),
+    material: Material::Solid,
+    shape: Shape::Notch,
+    frame: None,
+    swaps: &[
+        Swap { from: ATRIO_TERRACOTTA_NIGHT, fill: ATRIO_TERRACOTTA_NIGHT, text: ATRIO_TERRACOTTA_NIGHT },
+        Swap { from: palette::ORANGE, fill: ATRIO_TERRACOTTA_NIGHT, text: ATRIO_TERRACOTTA_NIGHT },
+        Swap { from: palette::GREEN, fill: Color::hex(0xAAB78F), text: Color::hex(0xAAB78F) },
+        Swap { from: palette::YELLOW, fill: Color::hex(0xE9B95A), text: Color::hex(0xE9B95A) },
+    ],
+};
+
 /// Oyen around a MacBook's camera notch. The notch is black hardware that no
 /// pixel can colour, so a cream island would wear a black hole in its top
 /// edge: here the island is black like the notch (and Classic), and Oyen
@@ -307,6 +358,8 @@ pub fn of(theme: Theme) -> &'static Look {
         Theme::Glass => &GLASS_DARK,
         Theme::Pill => &PILL,
         Theme::Diorama => &DIORAMA_DAY,
+        Theme::AtrioDia => &ATRIO_DIA,
+        Theme::AtrioNoche => &ATRIO_NOCHE,
     }
 }
 
@@ -322,6 +375,8 @@ pub fn around_notch(theme: Theme) -> &'static Look {
         Theme::Glass => &GLASS_DARK,
         Theme::Pill => &PILL,
         Theme::Diorama => &DIORAMA_DAY,
+        // The Atrio day island would wear the notch's black hole too.
+        Theme::AtrioDia | Theme::AtrioNoche => &ATRIO_NOCHE,
     }
 }
 

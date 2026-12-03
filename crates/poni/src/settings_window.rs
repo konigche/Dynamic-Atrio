@@ -1755,21 +1755,17 @@ fn draw_theme_preview(c: &mut Canvas, theme: Theme, screen: Rect) {
     let cx = screen.center().x;
     let clock = TextStyle::caption().weight(Weight::Semibold).tabular().center();
     match theme {
-        Theme::Classic | Theme::Oyen | Theme::Glass => {
+        Theme::Classic | Theme::Oyen | Theme::Glass | Theme::AtrioDia | Theme::AtrioNoche => {
             let body = Rect::new(cx - 34.0, screen.y, 68.0, 20.0);
-            let (fill, border) = match theme {
-                Theme::Glass => (Color::white(0.30), Some(Color::white(0.45))),
-                _ => (palette::ISLAND, None),
+            let look = poni_core::look::of(theme);
+            let (fill, border, ink) = match theme {
+                Theme::Glass => (Color::white(0.30), Some(Color::white(0.45)), palette::TEXT),
+                Theme::Classic => (palette::ISLAND, None, palette::TEXT),
+                // Crema and the Atrio themes: their own ground and ink.
+                _ => (look.ground, Some(look.border), look.ink),
             };
             c.notch(body, 9.0, 5.0, fill, border);
-            if theme == Theme::Oyen {
-                // Oyen's eyes peek over the island's edge.
-                for dx in [-6.0, 6.0] {
-                    c.fill_rrect(Rect::from_center(Point::new(cx + dx, body.center().y), 5.0, 8.0), 2.5, palette::ORANGE);
-                }
-            } else {
-                c.text("10:08", body, &clock.color(palette::TEXT));
-            }
+            c.text("10:08", body, &clock.color(ink));
         }
         Theme::Pill => {
             let body = Rect::new(cx - 36.0, screen.y + THEME_FLOAT, 72.0, 20.0);
