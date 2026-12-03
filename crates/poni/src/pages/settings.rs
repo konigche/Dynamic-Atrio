@@ -570,14 +570,10 @@ pub(crate) fn draw_account(ui: &mut Ui, st: &mut AppState, r: Rect) {
     let cy = r.center().y;
     crate::oyen::app_icon(ui.c, Point::new(r.x + ICON / 2.0, cy), ICON);
     match st.oyenza.link.clone() {
+        // Dynamic Atrio: no Oyenza account. Its row says where the island
+        // is going: linked to Atrio with a code (phase 2).
         OyenzaLink::Off => {
-            let label = "Sign in with Oyenza";
-            let w = ui.pill_width(label, false, false);
-            let b = Rect::new(r.right() - w, cy - PILL_REGULAR / 2.0, w, PILL_REGULAR);
-            if ui.pill(wid("settings.sign-in"), b, label, None, PillStyle::Primary(OYENZA)).clicked {
-                st.cmd(Command::Oyenza(OyenzaCmd::SignIn));
-            }
-            account_text(ui, r, b.x, "Oyenza", "Sign in to see money in and bills due here.");
+            account_text(ui, r, r.right(), "Atrio", "Muy pronto: conecta la isla con tu cuenta de Atrio.");
         }
         OyenzaLink::Connecting { code, until, .. } => {
             let cancel_w = ui.pill_width("Cancelar", false, true);
