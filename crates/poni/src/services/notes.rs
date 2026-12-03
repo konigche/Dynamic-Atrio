@@ -453,7 +453,7 @@ pub struct Job {
 pub(crate) fn oyenza_key(api: &Option<(String, String)>) -> Option<String> {
     match api {
         Some((_, k)) => Some(k.clone()),
-        None => crate::services::secret::load(&crate::paths::oyenza_link_path()).and_then(|s| oyenza::parse_link(&s)).map(|l| l.key),
+        None => crate::services::secret::load(&crate::paths::oyenza_link_path()).and_then(|s| oyenza::parse_link(&s)).filter(|_| oyenza::EXTRAS).map(|l| l.key),
     }
 }
 

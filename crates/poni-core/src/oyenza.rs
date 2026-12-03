@@ -27,6 +27,18 @@ pub const API: &str = "https://api.oyenza.app";
 pub const WEB: &str = "https://oyenza.app";
 pub const APP: &str = "poni";
 
+/// Dynamic Atrio signs in to Atrio, never to Oyenza: the device code, the
+/// sign-out and the Today page's day go to Atrio's island routes
+/// (Social-manage `worker/routes/isla.ts`, `docs/isla.md`), which answer in
+/// the shapes below, and the key is an Atrio device token (`pfd_…`).
+pub const ATRIO: &str = "https://atrio.rastudio.com.mx";
+pub const ATRIO_API: &str = "https://atrio.rastudio.com.mx/api/isla";
+/// Oyenza's own feeds (money, bills, the day list, steps, Pro). Atrio
+/// doesn't serve them, so Dynamic Atrio never asks for them: the Atrio key
+/// must never travel to Oyenza's server. Kept in the code, never run
+/// (AGENTS.md: removed features stay until a cleanup PR).
+pub const EXTRAS: bool = false;
+
 /// Money is asked for this often while the PC is in use on mains power...
 pub const MONEY_EVERY_S: u64 = 60;
 /// ...and this often on battery or in battery saver.
@@ -77,7 +89,12 @@ pub struct Link {
 
 pub fn parse_link(s: &str) -> Option<Link> {
     let l: Link = serde_json::from_str(s).ok()?;
-    (l.key.starts_with("oyzd_") && l.key.len() == 48).then_some(l)
+    key_ok(&l.key).then_some(l)
+}
+
+/// An Atrio device token: `pfd_` and 43 characters of base64url.
+pub fn key_ok(k: &str) -> bool {
+    k.len() == 47 && k.starts_with("pfd_") && k[4..].bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 pub fn link_json(l: &Link) -> String {
@@ -87,15 +104,15 @@ pub fn link_json(l: &Link) -> String {
 // ---------------------------------------------------------------- requests
 
 pub fn start_url() -> String {
-    format!("{API}/connect/start")
+    format!("{ATRIO_API}/connect/start")
 }
 
 pub fn token_url() -> String {
-    format!("{API}/connect/token")
+    format!("{ATRIO_API}/connect/token")
 }
 
 pub fn disconnect_url() -> String {
-    format!("{API}/connect/disconnect")
+    format!("{ATRIO_API}/connect/disconnect")
 }
 
 /// Money in and out that arrived by itself since `since` (`kinds=all`: 0.1.9
@@ -850,10 +867,10 @@ pub fn note_error_text(code: &str) -> &'static str {
 /// Title and subtitle when signing in stops without a key.
 pub fn connect_failure_text(code: &str) -> (&'static str, &'static str) {
     match code {
-        "expired" | "invalid_code" => ("Sign-in code expired", "Start again from the tray"),
-        "denied" => ("Not connected", "The code was refused in oyenza.app"),
-        "offline" => ("Can't reach Oyenza", "Check the connection and try again"),
-        _ => ("Couldn't sign in to Oyenza", "Try again from the tray"),
+        "expired" | "invalid_code" => ("El código venció", "Vuelve a conectar desde Hoy"),
+        "denied" => ("No se conectó", "Rechazaste el código en Atrio"),
+        "offline" => ("No se pudo llegar a Atrio", "Revisa la conexión y vuelve a intentar"),
+        _ => ("No se pudo conectar con Atrio", "Vuelve a intentar desde Hoy"),
     }
 }
 
@@ -970,7 +987,7 @@ mod tests {
     #[test]
     fn claims() {
         assert_eq!(parse_claim(200, r#"{"status":"waiting"}"#), Some(Claim::Waiting));
-        let key = format!("oyzd_{}", "A".repeat(43));
+        let key = format!("pfd_{}", "A_-9".repeat(10) + "abc");
         let body = format!(r#"{{"status":"connected","key":"{key}","device":{{"id":"d1","name":"DESKTOP-7Q2K"}},"account":"a•••@example.com"}}"#);
         assert_eq!(
             parse_claim(200, &body),
@@ -983,6 +1000,13 @@ mod tests {
         assert_eq!(parse_claim(404, r#"{"error":"invalid_code"}"#), Some(Claim::Invalid));
         assert_eq!(parse_claim(500, "oops"), None);
         assert_eq!(parse_link(r#"{"key":"oyzc_x","account":"","device_id":"","device_name":""}"#), None);
+        // An Oyenza key is not an Atrio one.
+        let oyenza = format!(r#"{{"key":"oyzd_{}","account":"","device_id":"","device_name":""}}"#, "A".repeat(43));
+        assert_eq!(parse_link(&oyenza), None);
+        assert!(!key_ok(&format!("pfd_{}", "A".repeat(42))));
+        assert!(!key_ok(&format!("pfd_{}=", "A".repeat(42))));
+        assert!(start_url().starts_with("https://atrio.rastudio.com.mx/api/isla/"));
+        assert!(token_url().starts_with(ATRIO_API) && disconnect_url().starts_with(ATRIO_API));
     }
 
     #[test]
@@ -1079,7 +1103,7 @@ mod tests {
         assert!(!has_amount("gocengan")); // only the whole word
         assert_eq!(note_error_text("no_wallet"), "Add a wallet in Oyenza first");
         assert_eq!(note_error_text("whatever"), "Couldn't save it. Your text is still here");
-        assert_eq!(connect_failure_text("expired").0, "Sign-in code expired");
+        assert_eq!(connect_failure_text("expired").0, "El código venció");
         assert_eq!(code_time_left(581.2), "9:42");
         assert_eq!(code_time_left(-3.0), "0:00");
         assert_eq!(hex_color("#0060AF"), Some((0, 0x60, 0xAF)));

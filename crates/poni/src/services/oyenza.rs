@@ -1,4 +1,9 @@
-//! Oyenza (oyenza.app), optional: signing in with a code, then asking for
+//! Dynamic Atrio: signing in to Atrio with a code (`oyenza::ATRIO_API`), and
+//! the Today page's day from Atrio. Oyenza's own feeds below stay in the code
+//! but never run (`oyenza::EXTRAS` is false): the Atrio key never goes to
+//! Oyenza.
+//!
+//! Upstream: Oyenza (oyenza.app), optional: signing in with a code, then asking for
 //! money that arrived or went out by itself, the last 7 days of transactions
 //! while the Oyenza page is open, bills due soon, and the steps the phone
 //! sent, and saving the spends typed in the island. Words, URLs and parsing
@@ -277,7 +282,7 @@ impl Worker {
             crate::pinfo!("oyenza: signed in (this PC is {})", l.device_name);
             self.send(OyenzaEvent::Restored { account: l.account.clone() });
         }
-        self.revoke = crate::services::secret::load(&crate::paths::oyenza_revoke_path()).filter(|k| k.starts_with("oyzd_"));
+        self.revoke = crate::services::secret::load(&crate::paths::oyenza_revoke_path()).filter(|k| oyenza::key_ok(k));
     }
 
     /// When the worker next has something to do on its own.
@@ -305,22 +310,26 @@ impl Worker {
             consider(p.next_ask.min(p.until));
         }
         if self.link.is_some() && a.in_use {
-            consider(self.next_money);
-            consider(self.next_bills);
-            // The steps change only when the phone sends them: every 15 minutes is
-            // enough, and battery saver stops the timer (the Health tab still asks).
-            // With the Health add-on off, never.
-            if a.health && (!a.saver || self.health_page) {
-                consider(self.next_health);
-            }
-            if a.watching {
-                consider(self.next_activity);
+            // Dynamic Atrio: Oyenza's money, bills, day list, steps and Pro are
+            // never asked for (`oyenza::EXTRAS`): only the day, from Atrio.
+            if oyenza::EXTRAS {
+                consider(self.next_money);
+                consider(self.next_bills);
+                // The steps change only when the phone sends them: every 15 minutes is
+                // enough, and battery saver stops the timer (the Health tab still asks).
+                // With the Health add-on off, never.
+                if a.health && (!a.saver || self.health_page) {
+                    consider(self.next_health);
+                }
+                if a.watching {
+                    consider(self.next_activity);
+                }
+                if let Some(t) = self.next_pro {
+                    consider(t);
+                }
             }
             if a.today {
                 consider(self.next_day);
-            }
-            if let Some(t) = self.next_pro {
-                consider(t);
             }
         }
         if self.revoke.is_some() && a.in_use {
@@ -380,7 +389,7 @@ impl Worker {
         } else if self.pending.as_ref().is_some_and(|p| now >= p.next_ask) {
             self.ask_for_key();
         }
-        if self.link.is_some() && a.in_use {
+        if self.link.is_some() && a.in_use && oyenza::EXTRAS {
             if Instant::now() >= self.next_money {
                 self.poll_money(a);
             }
@@ -393,12 +402,12 @@ impl Worker {
             if self.link.is_some() && a.health && (!a.saver || self.health_page) && Instant::now() >= self.next_health {
                 self.poll_health();
             }
-            if self.link.is_some() && a.today && Instant::now() >= self.next_day {
-                self.poll_day();
-            }
             if self.link.is_some() && self.next_pro.is_some_and(|t| Instant::now() >= t) {
                 self.poll_pro();
             }
+        }
+        if self.link.is_some() && a.in_use && a.today && Instant::now() >= self.next_day {
+            self.poll_day();
         }
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();
@@ -715,7 +724,7 @@ impl Worker {
     // ------------------------------------------------------------ writing
 
     fn note(&mut self, text: String) {
-        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else {
+        let Some(key) = self.link.as_ref().filter(|_| oyenza::EXTRAS).map(|l| l.key.clone()) else {
             self.send(OyenzaEvent::NoteFailed { text, code: "offline".into() });
             return;
         };
@@ -747,7 +756,7 @@ impl Worker {
     }
 
     fn undo(&mut self, id: String) {
-        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        let Some(key) = self.link.as_ref().filter(|_| oyenza::EXTRAS).map(|l| l.key.clone()) else { return };
         match self.call(Method::Delete, &oyenza::undo_url(&id), Some(&key), None, TIMEOUT) {
             Ok(r) if r.status == 200 => {
                 self.send(OyenzaEvent::Undone);

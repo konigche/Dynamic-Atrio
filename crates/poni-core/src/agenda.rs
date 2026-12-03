@@ -1,10 +1,9 @@
-//! The days on the Today page, once signed in to Oyenza: what `GET
-//! /island/day` answers (catat-server `island/day.ts`), from the apps the
-//! person switched on for it in oyenza.app (Google Calendar's events, and the
-//! flights Oyenza's Gmail reader kept), with the bills due that the island
-//! already has from Oyenza (`oyenza::Bill`). Studio asks for today and the
-//! next five weeks ([`ASK_DAYS`]); a server from before the weeks, or a person
-//! who hasn't agreed to them in oyenza.app yet, answers the day alone.
+//! The days on the Today page, once signed in to Atrio: what `GET
+//! /api/isla/day` answers (Social-manage `worker/routes/isla.ts`): the posts
+//! going out, the tasks due and the flights of Viajes, in the shape upstream
+//! read from Oyenza's `/island/day` (events and flights; bills are Oyenza's
+//! and never come from Atrio). Studio asks for today and the next five weeks
+//! ([`ASK_DAYS`]).
 //!
 //! Pure: the address, reading the answer, and what the page draws (the
 //! meeting on now, the days that hold something, and what each date holds
@@ -14,7 +13,7 @@
 //! stays.
 
 use crate::datetime::{civil_from_days, days_from_civil, weekday_from_days, MONTH_SHORT, WEEKDAY_SHORT};
-use crate::oyenza::{self, Bill, API};
+use crate::oyenza::{self, Bill, ATRIO_API};
 use crate::urlenc::with_query;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -35,7 +34,7 @@ pub const GRID_DAYS: i64 = 35;
 
 /// `day`: the PC's own date (YYYY-MM-DD); `tz` as `oyenza::tz_param`.
 pub fn url(tz: &str, day: &str) -> String {
-    with_query(&format!("{API}/island/day"), &[("tz", tz), ("day", day), ("days", &ASK_DAYS.to_string())])
+    with_query(&format!("{ATRIO_API}/day"), &[("tz", tz), ("day", day), ("days", &ASK_DAYS.to_string())])
 }
 
 // ---------------------------------------------------------------- answer
@@ -181,9 +180,12 @@ pub fn join_ok(url: &str) -> bool {
 /// (`www.google.com/calendar/…` or `calendar.google.com`), with no name,
 /// password or port. The server keeps only such links (catat-server
 /// `calendarLink`); this checks again.
+///
+/// Dynamic Atrio: Atrio's own pages too (a post, a task), where Today's rows
+/// come from.
 pub fn open_ok(url: &str) -> bool {
     let Some((host, path)) = https_parts(url) else { return false };
-    (host == "www.google.com" && path.starts_with("/calendar/")) || host == "calendar.google.com"
+    (host == "www.google.com" && path.starts_with("/calendar/")) || host == "calendar.google.com" || host == "atrio.rastudio.com.mx"
 }
 
 /// An https URL's host (lowercase) and the rest after it, when it has no
@@ -665,7 +667,7 @@ mod tests {
         // The person hasn't agreed to the weeks yet: the day alone, and the page offers the agreement.
         let one = parse(r#"{"day":"2026-10-26","days":1,"through":"2026-10-26","weeks":false}"#).expect("reads");
         assert!(one.weeks_to_allow());
-        assert_eq!(url("+07:00", "2026-10-26"), "https://api.oyenza.app/island/day?tz=%2B07%3A00&day=2026-10-26&days=35");
+        assert_eq!(url("+07:00", "2026-10-26"), "https://atrio.rastudio.com.mx/api/isla/day?tz=%2B07%3A00&day=2026-10-26&days=35");
     }
 
     #[test]
@@ -681,8 +683,14 @@ mod tests {
     }
 
     #[test]
-    fn opens_only_google_calendar_pages() {
-        for ok in ["https://www.google.com/calendar/event?eid=abc", "https://calendar.google.com/calendar/event?eid=abc", "https://WWW.google.com/calendar/r"] {
+    fn opens_only_google_calendar_and_atrio_pages() {
+        for ok in [
+            "https://www.google.com/calendar/event?eid=abc",
+            "https://calendar.google.com/calendar/event?eid=abc",
+            "https://WWW.google.com/calendar/r",
+            "https://atrio.rastudio.com.mx/posts?open=pst_1",
+            "https://atrio.rastudio.com.mx/tareas?open=tsk_1",
+        ] {
             assert!(open_ok(ok), "{ok}");
         }
         for bad in [
@@ -692,6 +700,9 @@ mod tests {
             "https://user@calendar.google.com/x",
             "https://calendar.google.com:444/x",
             "https://example.test/calendar/event",
+            "https://atrio.rastudio.com.mx.example.test/posts",
+            "https://evil@atrio.rastudio.com.mx/posts",
+            "http://atrio.rastudio.com.mx/posts",
             "",
         ] {
             assert!(!open_ok(bad), "{bad}");
