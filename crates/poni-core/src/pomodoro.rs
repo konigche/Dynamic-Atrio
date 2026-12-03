@@ -14,8 +14,8 @@ impl Phase {
     pub fn label(self) -> &'static str {
         match self {
             Phase::Focus => "Focus",
-            Phase::ShortBreak => "Short break",
-            Phase::LongBreak => "Long break",
+            Phase::ShortBreak => "Descanso corto",
+            Phase::LongBreak => "Descanso largo",
         }
     }
     pub fn is_break(self) -> bool {

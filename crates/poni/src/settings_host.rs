@@ -99,7 +99,7 @@ impl SettingsWindow {
             CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_APPWINDOW,
                 CLASS,
-                w!("Oyenza Studio Advanced Settings"),
+                w!("Dynamic Atrio, ajustes avanzados"),
                 WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX,
                 x,
                 y,
@@ -313,12 +313,12 @@ pub fn film(st: &mut AppState, work: RECT, dpi: u32, hz: f64, mut on_frame: impl
             c
         };
         let cue = match f {
-            _ if f == at(3.0) => find(sounds, "Sounds").map(Cue::Move),
-            _ if f == at(20.0) => find(sounds, "Sounds").map(Cue::Down),
-            _ if f == at(24.0) => find(sounds, "Sounds").map(Cue::Up),
-            _ if f == at(80.0) => find(island, "Island").map(Cue::Move),
-            _ if f == at(84.0) => find(island, "Island").map(Cue::Down),
-            _ if f == at(88.0) => find(island, "Island").map(Cue::Up),
+            _ if f == at(3.0) => find(sounds, "Sonidos").map(Cue::Move),
+            _ if f == at(20.0) => find(sounds, "Sonidos").map(Cue::Down),
+            _ if f == at(24.0) => find(sounds, "Sonidos").map(Cue::Up),
+            _ if f == at(80.0) => find(island, "Isla").map(Cue::Move),
+            _ if f == at(84.0) => find(island, "Isla").map(Cue::Down),
+            _ if f == at(88.0) => find(island, "Isla").map(Cue::Up),
             _ if f == at(150.0) => {
                 let card = parts.card();
                 Some(Cue::Wheel(Point::new(card.right() - 160.0, card.center().y), -1.0))

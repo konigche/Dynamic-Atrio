@@ -230,9 +230,9 @@ fn draw_idle(ui: &mut Ui, st: &mut AppState, r: Rect) {
     match last {
         Some((title, secs)) => {
             let line = format!("Last: {title} \u{b7} {} min", (secs as f32 / 60.0).round().max(1.0));
-            let w = ui.pill_width("Open", true, true);
+            let w = ui.pill_width("Abrir", true, true);
             ui.c.text(&line, Rect::new(foot.x, foot.y, foot.w - w - 10.0, foot.h), &TextStyle::footnote().color(palette::TEXT_DIM));
-            if ui.pill(wid("notes.open-last"), Rect::new(foot.right() - w, foot.y, w, PILL_SMALL), "Open", Some(Icon::Open), PillStyle::Utility).clicked {
+            if ui.pill(wid("notes.open-last"), Rect::new(foot.right() - w, foot.y, w, PILL_SMALL), "Abrir", Some(Icon::Open), PillStyle::Utility).clicked {
                 st.cmd(Command::Notes(NotesCmd::Open));
             }
         }
@@ -378,9 +378,9 @@ fn draw_ready(ui: &mut Ui, st: &mut AppState, r: Rect) {
         buttons_y,
         &[
             ("notes.open", "Open notes", Some(Icon::Open), PillStyle::Primary(ACCENT)),
-            ("notes.copy", "Copy", Some(Icon::Copy), PillStyle::Neutral),
+            ("notes.copy", "Copiar", Some(Icon::Copy), PillStyle::Neutral),
             ("notes.folder", "", Some(Icon::Folder), PillStyle::Utility),
-            ("notes.done", "Done", None, PillStyle::Utility),
+            ("notes.done", "Listo", None, PillStyle::Utility),
         ],
     );
     for (clicked, cmd) in clicks.into_iter().zip([NotesCmd::Open, NotesCmd::Copy, NotesCmd::Folder, NotesCmd::Done]) {
@@ -408,7 +408,7 @@ fn draw_failed(ui: &mut Ui, st: &mut AppState, r: Rect, p: Problem) {
     }
     let kept = st.ui.notes_kept;
     if kept && p.retryable() {
-        let label = if p == Problem::Unfinished { "Write it up" } else { "Try again" };
+        let label = if p == Problem::Unfinished { "Write it up" } else { "Reintentar" };
         list.push(("notes.retry", label, None, PillStyle::Primary(ACCENT)));
         cmds.push(Command::Notes(NotesCmd::Retry));
     }

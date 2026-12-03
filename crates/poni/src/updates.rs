@@ -166,7 +166,7 @@ impl Updater {
             if in_settings {
                 st.update.said = Some(Said::Failed);
             } else {
-                st.notify(Icon::Unlink, palette::ORANGE, "Couldn't check for updates", "Check the connection and try again.", ANSWER_S, None);
+                st.notify(Icon::Unlink, palette::ORANGE, "No se pudo buscar actualizaciones", "Revisa la conexión y vuelve a intentar.", ANSWER_S, None);
             }
             return false;
         }
@@ -175,7 +175,7 @@ impl Updater {
             if in_settings {
                 st.update.said = Some(Said::UpToDate);
             } else {
-                st.notify(Icon::CheckCircle, palette::GREEN, "Oyenza Studio is up to date", format!("{VERSION} is the latest version."), ANSWER_S, None);
+                st.notify(Icon::CheckCircle, palette::GREEN, "Dynamic Atrio está al día", format!("{VERSION} is the latest version."), ANSWER_S, None);
             }
             return false;
         };
@@ -192,9 +192,9 @@ impl Updater {
             let notice = Notice {
                 icon: Icon::Download,
                 color: st.accent,
-                title: "Downloading".into(),
+                title: "Descargando".into(),
                 title_dim: rel.version.clone(),
-                subtitle: "Ready to install in a moment".into(),
+                subtitle: "Listo para instalar en un momento".into(),
                 until: st.now + ASK_OPEN_S as f64,
                 action: None,
                 inline: None,
@@ -441,7 +441,7 @@ pub fn new_version_notice(rel: &Release, accent: Color, until: f64) -> Notice {
     Notice {
         icon: Icon::Download,
         color: accent,
-        title: "Update available".into(),
+        title: "Actualización disponible".into(),
         title_dim: rel.version.clone(),
         subtitle: rel.headline.clone(),
         until,
@@ -461,9 +461,9 @@ pub fn updated_notice(headline: Option<String>, until: f64) -> Notice {
     Notice {
         icon: Icon::CheckCircle,
         color: palette::GREEN,
-        title: format!("Updated to {VERSION}"),
+        title: format!("Actualizado a {VERSION}"),
         title_dim: String::new(),
-        subtitle: headline.unwrap_or_else(|| "See what's new in this version".into()),
+        subtitle: headline.unwrap_or_else(|| "Novedades de esta versión".into()),
         until,
         action: None,
         inline: Some(InlineAction::WhatsNew),
@@ -561,13 +561,13 @@ mod tests {
         let repo = "https://github.com/lucacadalora/oyenza-studio/releases";
         let this = Release { version: VERSION.into(), date: String::new(), headline: "This".into(), notes: format!("{repo}/tag/v{VERSION}"), windows: None, mac: None };
         assert!(!u.checked(&mut st, Ok(this), now));
-        assert_eq!(st.notice.as_ref().map(|n| n.title.as_str()), Some("Oyenza Studio is up to date"));
+        assert_eq!(st.notice.as_ref().map(|n| n.title.as_str()), Some("Dynamic Atrio está al día"));
         assert!(st.notice.as_ref().is_some_and(|n| n.subtitle.contains(VERSION)));
         st.notice = None;
         assert!(u.ask(now));
         u.begin();
         assert!(!u.checked(&mut st, Err("offline".into()), now));
-        assert_eq!(st.notice.as_ref().map(|n| n.title.as_str()), Some("Couldn't check for updates"));
+        assert_eq!(st.notice.as_ref().map(|n| n.title.as_str()), Some("No se pudo buscar actualizaciones"));
         // The hourly looks say nothing.
         st.notice = None;
         u.begin();
@@ -587,7 +587,7 @@ mod tests {
         assert!(u.ask(now));
         u.begin();
         assert!(!u.checked(&mut st, Ok(rel.clone()), now), "the Setup comes first");
-        assert_eq!(st.notice.as_ref().map(|n| (n.title.as_str(), n.title_dim.as_str())), Some(("Downloading", rel.version.as_str())));
+        assert_eq!(st.notice.as_ref().map(|n| (n.title.as_str(), n.title_dim.as_str())), Some(("Descargando", rel.version.as_str())));
         let (_, setup) = u.want_setup(&mut st).expect("the Setup to download");
         std::fs::write(&setup, b"setup bytes").unwrap();
         assert!(u.fetched(&mut st, Ok(setup)), "now the sheet opens");

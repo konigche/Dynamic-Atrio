@@ -86,23 +86,23 @@ const CHIP_ICON_GAP: f32 = 5.0;
 const CHIP_GAP: f32 = 6.0;
 
 // Glass: on Windows from a copy of the screen, on a Mac macOS's own glass.
-const THEMES: [(Theme, &str); 5] = [(Theme::Classic, "Classic"), (Theme::Oyen, "Oyen"), (Theme::Glass, "Glass"), (Theme::Pill, "Pill"), (Theme::Diorama, "Diorama")];
+const THEMES: [(Theme, &str); 5] = [(Theme::Classic, "Clásico"), (Theme::Oyen, "Crema"), (Theme::Glass, "Cristal"), (Theme::Pill, "Píldora"), (Theme::Diorama, "Diorama")];
 
 /// An idle look's name in the picker (`eyes` is Oyen in his theme).
 fn idle_name(s: IdleStyle, eyes: &'static str) -> &'static str {
     match s {
-        IdleStyle::Clock => "Clock",
+        IdleStyle::Clock => "Reloj",
         IdleStyle::Eyes => eyes,
-        IdleStyle::Minimal => "Minimal",
-        IdleStyle::Hidden => "Hidden",
-        IdleStyle::Status => "Status",
+        IdleStyle::Minimal => "Mínima",
+        IdleStyle::Hidden => "Oculta",
+        IdleStyle::Status => "Estado",
     }
 }
 
 /// The idle looks `theme` offers, as the picker names them.
 fn idle_names(theme: Theme) -> Vec<&'static str> {
     // In the Oyen theme the eyes are Oyen's own (as in the tray menu).
-    let eyes = if theme == Theme::Oyen { "Oyen" } else { "Eyes" };
+    let eyes = if theme == Theme::Oyen { "Crema" } else { "Ojos" };
     status::looks(theme).iter().map(|s| idle_name(*s, eyes)).collect()
 }
 
@@ -126,20 +126,20 @@ enum Row {
 }
 
 const LEFT: &[Row] = &[
-    Row::Switch(Switch::Lyrics, "Synced lyrics"),
-    Row::Switch(Switch::Pronunciation, "Lyrics pronunciation"),
-    Row::Switch(Switch::Sounds, "Sounds"),
+    Row::Switch(Switch::Lyrics, "Letras sincronizadas"),
+    Row::Switch(Switch::Pronunciation, "Pronunciación de letras"),
+    Row::Switch(Switch::Sounds, "Sonidos"),
 ];
 // The version took the row of the new versions' switch (Clipboard history's
 // before it), so the columns stay even.
-const RIGHT: &[Row] = &[Row::Version, Row::Fullscreen, Row::Switch(Switch::Autostart, "Start with Windows")];
+const RIGHT: &[Row] = &[Row::Version, Row::Fullscreen, Row::Switch(Switch::Autostart, "Iniciar con Windows")];
 const COLUMNS: [&[Row]; 2] = [LEFT, RIGHT];
 /// Rows in the taller column.
 const ROWS: usize = if LEFT.len() > RIGHT.len() { LEFT.len() } else { RIGHT.len() };
 
 /// The full-screen choices as the tray menu names them, and the
 /// `hide_in_fullscreen` each one sets.
-const FULLSCREEN: [(bool, &str); 2] = [(true, "Hide"), (false, "Stay on top")];
+const FULLSCREEN: [(bool, &str); 2] = [(true, "Ocultar"), (false, "Quedarse encima")];
 
 /// Advanced settings, the last row (the self-test presses it).
 pub const ADVANCED_ID: &str = "settings.advanced";
@@ -184,7 +184,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let side_by_side = theme_pad >= SEG_PAD_MIN && pad_to_fit(ui, &look_names, col_w) >= SEG_PAD_MIN;
     let (theme_pick, look_pick) = if side_by_side {
         ui.c.text("THEME", Rect::new(cols[0], area.y + LABELS_Y, col_w, 14.0), &label_st);
-        ui.c.text("IDLE LOOK", Rect::new(cols[1], area.y + LABELS_Y, col_w, 14.0), &label_st);
+        ui.c.text("EN REPOSO", Rect::new(cols[1], area.y + LABELS_Y, col_w, 14.0), &label_st);
         let y = area.y + PICKERS_Y;
         let look_pad = pad_to_fit(ui, &look_names, col_w);
         (
@@ -194,7 +194,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     } else {
         // A row each, the labels in a column of their own and both pickers
         // starting after it.
-        let labels = ["THEME", "IDLE LOOK"];
+        let labels = ["THEME", "EN REPOSO"];
         let label_w = labels.iter().map(|l| ui.c.measure(l, &label_st, 300.0).0.ceil()).fold(0.0f32, f32::max);
         let x = area.x + label_w + STACK_GAP;
         let pick = |ui: &mut Ui, i: usize, id: &str, names: &[&str], sel: usize| {
@@ -223,7 +223,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
             match kind {
                 Row::Switch(sw, label) => {
                     // A Mac starts apps at login, as its menu bar says.
-                    let label = if cfg!(target_os = "macos") && sw == Switch::Autostart { "Start at login" } else { label };
+                    let label = if cfg!(target_os = "macos") && sw == Switch::Autostart { "Iniciar al iniciar sesión" } else { label };
                     let on = switch_on(st, sw);
                     let id = wid_n("settings.switch", (c * ROWS + r) as u64);
                     if switch_row_on(ui, id, row, label, on, accent, card) {
@@ -242,7 +242,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
                         None => check_slot(ui, st, row),
                     };
                     let right = slot.map_or(row.right(), |b| b.x - 10.0);
-                    text_with_dim(ui, "Version", VERSION, Rect::new(row.x, row.y, (right - row.x).max(0.0), row.h), TextStyle::body());
+                    text_with_dim(ui, "Versión", VERSION, Rect::new(row.x, row.y, (right - row.x).max(0.0), row.h), TextStyle::body());
                     match (update, slot) {
                         (Some(text), Some(b)) => {
                             if ui.pill(wid("settings.update"), b, &text, None, PillStyle::Primary(accent)).clicked {
@@ -255,7 +255,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
                 }
                 Row::Fullscreen => {
                     let sel = FULLSCREEN.iter().position(|f| f.0 == st.settings.hide_in_fullscreen).unwrap_or(0);
-                    if let Some(i) = choice_row(ui, row, "In full-screen apps", "settings.fullscreen", &FULLSCREEN.map(|f| f.1), sel) {
+                    if let Some(i) = choice_row(ui, row, "Con apps en pantalla completa", "settings.fullscreen", &FULLSCREEN.map(|f| f.1), sel) {
                         st.settings.hide_in_fullscreen = FULLSCREEN[i].0;
                         st.cmd(Command::SaveSettings);
                     }
@@ -281,7 +281,7 @@ fn draw_advanced(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f3
     }
     let icon = Rect::new(r.right() - ADVANCED_ICON, r.center().y - ADVANCED_ICON / 2.0, ADVANCED_ICON, ADVANCED_ICON);
     ui.c.icon(Icon::Open, icon, if lit { palette::TEXT } else { palette::TEXT_DIM });
-    ui.c.text("Advanced settings", Rect::new(r.x, r.y, (icon.x - 10.0 - r.x).max(0.0), r.h), &TextStyle::body());
+    ui.c.text("Ajustes avanzados", Rect::new(r.x, r.y, (icon.x - 10.0 - r.x).max(0.0), r.h), &TextStyle::body());
     if resp.clicked {
         st.cmd(Command::OpenSettings);
     }
@@ -294,8 +294,8 @@ fn draw_advanced(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f3
 /// can read them, and switches the whole of it off, not just its tab.
 fn draw_tabs(ui: &mut Ui, st: &mut AppState, r: Rect) {
     let body = TextStyle::body();
-    let label_w = ui.c.measure("Tabs", &body, 200.0).0.ceil();
-    ui.c.text("Tabs", Rect::new(r.x, r.y, label_w + 1.0, r.h), &body);
+    let label_w = ui.c.measure("Pestañas", &body, 200.0).0.ceil();
+    ui.c.text("Pestañas", Rect::new(r.x, r.y, label_w + 1.0, r.h), &body);
     let chip_st = TextStyle::footnote().weight(Weight::Semibold);
     let pages = super::hideable_tabs(st);
     let gaps = CHIP_GAP * (pages.len() - 1) as f32;
@@ -390,22 +390,22 @@ pub(crate) fn draw_check(ui: &mut Ui, st: &mut AppState, b: Rect) {
 /// What Update says in the version's row: "Update to 0.2.5", or "Update"
 /// where it and the version don't both fit (a narrow island).
 fn update_label(ui: &mut Ui, row: Rect, version: &str) -> String {
-    let long = format!("Update to {version}");
-    let need = text_with_dim_width(ui, "Version", VERSION, &TextStyle::body()) + 10.0 + ui.pill_width(&long, false, true);
+    let long = format!("Actualizar a {version}");
+    let need = text_with_dim_width(ui, "Versión", VERSION, &TextStyle::body()) + 10.0 + ui.pill_width(&long, false, true);
     if need <= row.w {
         long
     } else {
-        "Update".to_string()
+        "Actualizar".to_string()
     }
 }
 
 /// Check now's words and colour for what it has said so far.
 fn check_look(said: Option<Said>, accent: Color) -> (&'static str, Color) {
     match said {
-        None => ("Check now", accent),
-        Some(Said::Checking) => ("Checking…", palette::TEXT_DIM),
-        Some(Said::UpToDate) => ("Up to date", palette::GREEN),
-        Some(Said::Failed) => ("Try again", palette::ORANGE),
+        None => ("Buscar ahora", accent),
+        Some(Said::Checking) => ("Revisando…", palette::TEXT_DIM),
+        Some(Said::UpToDate) => ("Al día", palette::GREEN),
+        Some(Said::Failed) => ("Reintentar", palette::ORANGE),
     }
 }
 
@@ -447,43 +447,43 @@ fn draw_sheet(ui: &mut Ui, st: &mut AppState, area: Rect, rel: &Release) {
     let c = Point::new(head.x + ICON / 2.0, cy);
     ui.c.fill_circle(c, ICON / 2.0, accent.with_alpha(0.22));
     ui.c.icon(Icon::Download, Rect::from_center(c, 20.0, 20.0), accent);
-    let later_w = ui.pill_width("Not now", false, true);
+    let later_w = ui.pill_width("Ahora no", false, true);
     let later = Rect::new(head.right() - later_w, cy - PILL_SMALL / 2.0, later_w, PILL_SMALL);
-    if ui.pill(wid("update.later"), later, "Not now", None, PillStyle::Utility).clicked {
+    if ui.pill(wid("update.later"), later, "Ahora no", None, PillStyle::Utility).clicked {
         st.cmd(Command::Collapse);
     }
     let x = head.x + TEXT_X;
     let w = (later.x - 16.0 - x).max(0.0);
     let ready = st.update.ready;
-    let title = if ready { "Update ready to install" } else { "Update available" };
+    let title = if ready { "Actualización lista para instalar" } else { "Actualización disponible" };
     text_with_dim(ui, title, &rel.version, Rect::new(x, cy - 19.0, w, 20.0), TextStyle::headline());
     let size = rel.download(cfg!(target_os = "macos")).map(|d| fmt_bytes(d.size)).unwrap_or_default();
     let line = if ready {
-        "A new version of Oyenza Studio is ready to be installed.".to_string()
+        "Una nueva versión de Dynamic Atrio está lista para instalarse.".to_string()
     } else {
-        format!("A new version of Oyenza Studio is ready to download ({size}).")
+        format!("Una nueva versión de Dynamic Atrio está lista para descargar ({size}).")
     };
     ui.c.text(&line, Rect::new(x, cy + 1.0, w, 17.0), &TextStyle::footnote().color(palette::TEXT_DIM));
 
     let px = 1.0 / ui.c.scale().max(0.5);
     ui.c.fill_rect(Rect::new(area.x, area.y + RULE_Y, area.w, px), Color::white(0.10));
     let label_st = TextStyle::caption().weight(Weight::Semibold).color(palette::TEXT_FAINT);
-    ui.c.text("WHAT'S NEW", Rect::new(area.x, area.y + SHEET_CAPTION_Y, area.w, 14.0), &label_st);
+    ui.c.text("NOVEDADES", Rect::new(area.x, area.y + SHEET_CAPTION_Y, area.w, 14.0), &label_st);
     ui.c.text(&rel.headline, Rect::new(area.x, area.y + SHEET_HEADLINE_Y, area.w, 20.0), &TextStyle::body());
 
     // Windows with the Setup in: now or next start. Otherwise the DMG on a
     // Mac, and the release page on Windows (the Setup couldn't download).
     let cards: Vec<(Get, Icon, String, &str)> = if ready {
         let next = if st.update.next_start {
-            (Get::NextStart, Icon::Check, "Installs on next start".to_string(), "Set: before it next opens")
+            (Get::NextStart, Icon::Check, "Se instala al siguiente inicio".to_string(), "Listo: antes de abrir otra vez")
         } else {
-            (Get::NextStart, Icon::Reset, "Install on next start".to_string(), "Before it next opens")
+            (Get::NextStart, Icon::Reset, "Instalar al siguiente inicio".to_string(), "Antes de abrir otra vez")
         };
-        vec![(Get::InstallNow, Icon::Download, "Install now".to_string(), "Closes, updates and opens again"), next]
+        vec![(Get::InstallNow, Icon::Download, "Instalar ahora".to_string(), "Se cierra, se actualiza y vuelve a abrir"), next]
     } else if cfg!(target_os = "macos") {
-        vec![(Get::Download, Icon::Download, format!("Download {}", rel.version), "Downloads the DMG: open it and drag Oyenza Studio to Applications.")]
+        vec![(Get::Download, Icon::Download, format!("Descargar {}", rel.version), "Downloads the DMG: open it and drag Oyenza Studio to Applications.")]
     } else {
-        vec![(Get::Download, Icon::Download, format!("Download {}", rel.version), "Opens its release page: run the Setup there, your settings stay.")]
+        vec![(Get::Download, Icon::Download, format!("Descargar {}", rel.version), "Abre su página: ejecuta el instalador ahí, tus ajustes se quedan.")]
     };
     let n = cards.len() as f32;
     let card_w = ((area.w - (n - 1.0) * CARD_GAP) / n).max(0.0);
@@ -497,7 +497,7 @@ fn draw_sheet(ui: &mut Ui, st: &mut AppState, area: Rect, rel: &Release) {
         }
     }
 
-    let notes = format!("See what's new in Oyenza Studio {}", rel.version);
+    let notes = format!("Novedades de Dynamic Atrio {}", rel.version);
     let nw = ui.pill_width(&notes, true, true).min(area.w);
     let nr = Rect::new(area.x, area.y + NOTES_Y, nw, PILL_SMALL);
     if ui.pill(wid("update.notes"), nr, &notes, Some(Icon::Open), PillStyle::Utility).clicked {
@@ -580,9 +580,9 @@ pub(crate) fn draw_account(ui: &mut Ui, st: &mut AppState, r: Rect) {
             account_text(ui, r, b.x, "Oyenza", "Sign in to see money in and bills due here.");
         }
         OyenzaLink::Connecting { code, until, .. } => {
-            let cancel_w = ui.pill_width("Cancel", false, true);
+            let cancel_w = ui.pill_width("Cancelar", false, true);
             let cancel = Rect::new(r.right() - cancel_w, cy - PILL_SMALL / 2.0, cancel_w, PILL_SMALL);
-            if ui.pill(wid("settings.cancel"), cancel, "Cancel", None, PillStyle::Utility).clicked {
+            if ui.pill(wid("settings.cancel"), cancel, "Cancelar", None, PillStyle::Utility).clicked {
                 st.cmd(Command::Oyenza(OyenzaCmd::Cancel));
             }
             let show_w = ui.pill_width("Show code", false, true);
@@ -740,7 +740,7 @@ mod tests {
 
     #[test]
     fn the_theme_picker_has_every_theme_by_its_name() {
-        assert_eq!(THEMES.map(|t| t.1), ["Classic", "Oyen", "Glass", "Pill", "Diorama"]);
+        assert_eq!(THEMES.map(|t| t.1), ["Clásico", "Crema", "Cristal", "Píldora", "Diorama"]);
         for (i, (theme, name)) in THEMES.iter().enumerate() {
             assert_eq!(place(*theme), i, "{name}");
         }
@@ -749,13 +749,13 @@ mod tests {
     #[test]
     fn the_idle_look_picker_names_each_themes_own_looks() {
         for theme in [Theme::Classic, Theme::Glass] {
-            assert_eq!(idle_names(theme), ["Clock", "Eyes", "Minimal", "Hidden"], "{theme:?}");
+            assert_eq!(idle_names(theme), ["Reloj", "Ojos", "Mínima", "Oculta"], "{theme:?}");
         }
         // Diorama rests as its picture, with the time or alone: no eyes.
-        assert_eq!(idle_names(Theme::Diorama), ["Clock", "Minimal", "Hidden"]);
+        assert_eq!(idle_names(Theme::Diorama), ["Reloj", "Mínima", "Oculta"]);
         // In his theme the eyes are Oyen's own, and the status bar is Pill's.
-        assert_eq!(idle_names(Theme::Oyen), ["Clock", "Oyen", "Minimal", "Hidden"]);
-        assert_eq!(idle_names(Theme::Pill), ["Clock", "Eyes", "Minimal", "Hidden", "Status"]);
+        assert_eq!(idle_names(Theme::Oyen), ["Reloj", "Crema", "Mínima", "Oculta"]);
+        assert_eq!(idle_names(Theme::Pill), ["Reloj", "Ojos", "Mínima", "Oculta", "Estado"]);
         // A name for every look a theme offers, one choice each.
         for (theme, _) in THEMES {
             assert_eq!(idle_names(theme).len(), status::looks(theme).len(), "{theme:?}");

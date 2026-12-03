@@ -41,12 +41,12 @@ impl App {
                     return;
                 }
                 let Some(url) = link_in(&url) else {
-                    pages::downloads::note(&mut self.st, "Paste a link first");
+                    pages::downloads::note(&mut self.st, "Primero pega un enlace");
                     return;
                 };
                 // The same link twice at once would write the same file.
                 if self.st.downloads.list.iter().any(|j| j.url == url && j.mode == mode && j.state.live()) {
-                    pages::downloads::note(&mut self.st, "Already downloading");
+                    pages::downloads::note(&mut self.st, "Ya se está descargando");
                     return;
                 }
                 self.st.downloads.add(url, mode, self.st.unix);
@@ -81,7 +81,7 @@ impl App {
                     self.st.ui.downloads.link = link;
                     self.st.ui.downloads.note = None;
                 }
-                None => pages::downloads::note(&mut self.st, "Copy a link first"),
+                None => pages::downloads::note(&mut self.st, "Primero copia un enlace"),
             },
         }
         // A new download, or a place that came free.
@@ -164,7 +164,7 @@ impl App {
         self.st.cmds.push(Command::LoadThumb(path));
         self.st.save();
         if !self.expanded {
-            self.st.notify(Icon::Download, palette::GREEN, "Saved", title, 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
+            self.st.notify(Icon::Download, palette::GREEN, "Guardado", title, 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
         }
     }
 }

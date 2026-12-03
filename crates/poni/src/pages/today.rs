@@ -64,8 +64,8 @@ const GMAIL_RED: Color = Color::hex(0xEA4335);
 /// accent can be orange, as in Oyen, like a bill's dot).
 const CALENDAR_BLUE: Color = Color::hex(0x4285F4);
 
-const WEEKDAY_LONG: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTH_LONG: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const WEEKDAY_LONG: [&str; 7] = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const MONTH_LONG: [&str; 12] = ["Enero", "Febrero", "Marzo", "Abril", "May", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 /// Monday-first initials.
 const INITIALS: [&str; 7] = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -193,11 +193,11 @@ fn draw_ask(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f32)>, 
     super::card::fill_box(ui, card, r, TILE_RADIUS, palette::SURFACE);
     let inner = r.inset(16.0, 16.0);
     let (title, body) = match ask {
-        Ask::SignIn => ("Your weeks, right here", "Your meetings from Google Calendar and flights from Gmail, today and the next five weeks, through your Oyenza account."),
-        Ask::Code => ("Your weeks, right here", "Approve the sign-in code in oyenza.app, then your days show here."),
-        Ask::NoApps => ("Pick what Today shows", "Switch on Google Calendar or Gmail in oyenza.app, under Connected apps › Oyenza Studio."),
-        Ask::Waiting => ("Getting your days…", "From the apps you switched on in oyenza.app."),
-        Ask::Failed => ("Couldn't get your days", "Check the connection, then try again."),
+        Ask::SignIn => ("Tus semanas, aquí mismo", "Tu agenda de Atrio aparecerá aquí: posts programados, tareas, eventos y vuelos."),
+        Ask::Code => ("Tus semanas, aquí mismo", "Approve the sign-in code in oyenza.app, then your days show here."),
+        Ask::NoApps => ("Elige qué muestra Hoy", "Switch on Google Calendar or Gmail in oyenza.app, under Connected apps › Oyenza Studio."),
+        Ask::Waiting => ("Cargando tus días…", "From the apps you switched on in oyenza.app."),
+        Ask::Failed => ("No se pudieron cargar tus días", "Revisa la conexión y vuelve a intentar."),
     };
     let mut y = inner.y;
     if matches!(ask, Ask::SignIn | Ask::Code | Ask::NoApps) {
@@ -222,7 +222,7 @@ fn draw_ask(ui: &mut Ui, st: &mut AppState, r: Rect, card: Option<(Rect, f32)>, 
         Ask::SignIn => Some(("Sign in with Oyenza", None, PillStyle::Primary(palette::ORANGE))),
         Ask::Code => Some(("Show the sign-in code", None, PillStyle::Primary(palette::ORANGE))),
         Ask::NoApps => Some(("Open oyenza.app", Some(Icon::Open), PillStyle::Primary(palette::ORANGE))),
-        Ask::Failed => Some(("Try again", None, PillStyle::Utility)),
+        Ask::Failed => Some(("Reintentar", None, PillStyle::Utility)),
         Ask::Waiting => None,
     };
     let Some((label, icon, style)) = button else { return };
@@ -413,10 +413,10 @@ fn lay_out(w: &Weeks, a: &Answer) -> Vec<Placed> {
             if w.focus.is_some() {
                 put(&mut y, FOCUS_H + FOCUS_GAP, d.day, Line::Focus);
             } else if d.rows.is_empty() && calendar_on {
-                put(&mut y, ROW_H, d.day, Line::Empty(if w.today_had() { "Nothing else today" } else { "Nothing today" }));
+                put(&mut y, ROW_H, d.day, Line::Empty(if w.today_had() { "Nada más hoy" } else { "Nada hoy" }));
             }
         } else if d.rows.is_empty() {
-            put(&mut y, ROW_H, d.day, Line::Empty("Nothing planned"));
+            put(&mut y, ROW_H, d.day, Line::Empty("Nada planeado"));
         }
         for j in 0..d.rows.len() {
             put(&mut y, ROW_H, d.day, Line::Row(i, j));
@@ -426,7 +426,7 @@ fn lay_out(w: &Weeks, a: &Answer) -> Vec<Placed> {
     if a.weeks_to_allow() {
         put(&mut y, NOTICE_H, w.last, Line::Notice(Notice::Weeks));
     } else if w.days.len() == 1 && w.last > w.today && calendar_on {
-        put(&mut y, ROW_H, w.last, Line::Empty("Nothing else in the next five weeks"));
+        put(&mut y, ROW_H, w.last, Line::Empty("Nada más en las próximas cinco semanas"));
     }
     out
 }
@@ -544,7 +544,7 @@ fn draw_head(ui: &mut Ui, st: &AppState, r: Rect, day: i64, today: i64) {
 /// "Updated 10:10", or "Offline" (in orange) when the last ask failed.
 fn day_status(st: &AppState) -> (String, bool) {
     if st.oyenza.agenda_state == AgendaState::Failed {
-        return ("Offline".into(), true);
+        return ("Sin conexión".into(), true);
     }
     (st.oyenza.agenda_unix.map(|at| super::health::updated_text(st, at)).unwrap_or_default(), false)
 }
@@ -553,14 +553,14 @@ fn day_status(st: &AppState) -> (String, bool) {
 fn draw_notice(ui: &mut Ui, st: &mut AppState, r: Rect, n: Notice, i: usize, whole: bool) {
     let open = |app: Option<Mark>| Command::OpenUrl(apps_url(app));
     let (mark, text, label, icon, style, cmd) = match n {
-        Notice::CalendarOff => (Some(Mark::Calendar), "Google Calendar is off for Studio", "Turn on", Some(Icon::Open), PillStyle::Primary(palette::ORANGE), open(Some(Mark::Calendar))),
+        Notice::CalendarOff => (Some(Mark::Calendar), "Google Calendar is off for Studio", "Activar", Some(Icon::Open), PillStyle::Primary(palette::ORANGE), open(Some(Mark::Calendar))),
         Notice::Connect(Mark::Calendar) => (Some(Mark::Calendar), "Connect Google Calendar in oyenza.app", "Connect", Some(Icon::Open), PillStyle::Primary(palette::ORANGE), open(Some(Mark::Calendar))),
         Notice::Connect(m) => (Some(m), "Connect Gmail in oyenza.app", "Connect", Some(Icon::Open), PillStyle::Primary(palette::ORANGE), open(Some(m))),
         Notice::Failed(m) => {
             let text = if m == Mark::Calendar { "Google Calendar didn't load" } else { "Gmail didn't load" };
-            (Some(m), text, "Try again", None, PillStyle::Utility, Command::Oyenza(OyenzaCmd::RefreshDay))
+            (Some(m), text, "Reintentar", None, PillStyle::Utility, Command::Oyenza(OyenzaCmd::RefreshDay))
         }
-        Notice::Weeks => (None, "Your next five weeks can show here too", "Allow", Some(Icon::Open), PillStyle::Primary(palette::ORANGE), open(None)),
+        Notice::Weeks => (None, "Tus próximas cinco semanas también pueden verse aquí", "Permitir", Some(Icon::Open), PillStyle::Primary(palette::ORANGE), open(None)),
     };
     let mut x = r.x + ROW_INSET;
     if let Some(img) = mark.and_then(logo) {
@@ -591,7 +591,7 @@ fn draw_focus(ui: &mut Ui, st: &mut AppState, r: Rect, f: &agenda::Focus, hit: O
     }
     ui.c.fill_rrect(r, 14.0, if hovered { palette::SURFACE_HOVER } else { palette::SURFACE });
     let x = r.x + 12.0;
-    let join_w = f.join.as_ref().map(|_| ui.pill_width("Join", true, true)).unwrap_or(0.0);
+    let join_w = f.join.as_ref().map(|_| ui.pill_width("Unirse", true, true)).unwrap_or(0.0);
     let text_right = r.right() - 12.0 - if join_w > 0.0 { join_w + 10.0 } else { 0.0 };
     let w = (text_right - x).max(0.0);
     let tag = if f.now { "NOW" } else { "NEXT" };
@@ -609,7 +609,7 @@ fn draw_focus(ui: &mut Ui, st: &mut AppState, r: Rect, f: &agenda::Focus, hit: O
     }
     if let Some(join) = &f.join {
         let b = Rect::new(r.right() - 12.0 - join_w, r.center().y - PILL_SMALL / 2.0, join_w, PILL_SMALL);
-        if whole && ui.pill(wid("today.join"), b, "Join", Some(Icon::Open), PillStyle::Primary(st.accent)).clicked {
+        if whole && ui.pill(wid("today.join"), b, "Unirse", Some(Icon::Open), PillStyle::Primary(st.accent)).clicked {
             st.cmd(Command::OpenUrl(join.clone()));
         }
     }
@@ -782,53 +782,53 @@ fn cpu_tile(s: &SysStats) -> Tile {
     }
     let f = s.cpu.clamp(0.0, 1.0);
     let detail = match f {
-        f if f < 0.10 => "Idle",
-        f if f < 0.35 => "Light load",
-        f if f < 0.70 => "Moderate",
-        f if f < 0.90 => "Busy",
-        _ => "Very busy",
+        f if f < 0.10 => "Inactivo",
+        f if f < 0.35 => "Carga ligera",
+        f if f < 0.70 => "Moderada",
+        f if f < 0.90 => "Ocupado",
+        _ => "Muy ocupado",
     };
     Tile { icon: Icon::Cpu, label: "CPU", frac: Some(f), color: load_color(f), value: pct(f), detail: detail.into(), detail_short: String::new() }
 }
 
 fn memory_tile(s: &SysStats) -> Tile {
     if !s.valid || s.mem_total == 0 {
-        return placeholder(Icon::Memory, "Memory");
+        return placeholder(Icon::Memory, "Memoria");
     }
     let f = (s.mem_used as f64 / s.mem_total as f64).clamp(0.0, 1.0) as f32;
     let detail = format!("{} / {}", gb_one_decimal(s.mem_used), fmt_bytes(s.mem_total));
     let short = gb_one_decimal(s.mem_used) + " GB";
-    Tile { icon: Icon::Memory, label: "Memory", frac: Some(f), color: load_color(f), value: pct(f), detail, detail_short: short }
+    Tile { icon: Icon::Memory, label: "Memoria", frac: Some(f), color: load_color(f), value: pct(f), detail, detail_short: short }
 }
 
 fn disk_tile(s: &SysStats) -> Tile {
     if !s.valid || s.disk_total == 0 {
-        return placeholder(Icon::Disk, "Disk");
+        return placeholder(Icon::Disk, "Disco");
     }
     let free = s.disk_free.min(s.disk_total);
     let used = 1.0 - (free as f64 / s.disk_total as f64) as f32;
-    let detail = format!("free of {}", fmt_bytes(s.disk_total));
-    Tile { icon: Icon::Disk, label: "Disk", frac: Some(used), color: load_color(used), value: fmt_bytes(free), detail, detail_short: "free".into() }
+    let detail = format!("libres de {}", fmt_bytes(s.disk_total));
+    Tile { icon: Icon::Disk, label: "Disco", frac: Some(used), color: load_color(used), value: fmt_bytes(free), detail, detail_short: "free".into() }
 }
 
 fn battery_tile(p: &PowerState) -> Tile {
     let percent = p.percent.min(100);
     let f = percent as f32 / 100.0;
     let (detail, color) = if p.charging {
-        ("Charging", palette::GREEN)
+        ("Cargando", palette::GREEN)
     } else if p.on_ac {
-        (if percent >= 99 { "Fully charged" } else { "Plugged in" }, palette::GREEN)
+        (if percent >= 99 { "Carga completa" } else { "Conectado" }, palette::GREEN)
     } else if percent <= 20 {
-        ("Low battery", palette::RED)
+        ("Batería baja", palette::RED)
     } else if p.saver {
-        ("Battery saver", palette::YELLOW)
+        ("Ahorro de batería", palette::YELLOW)
     } else {
-        ("On battery", Color::white(0.92))
+        ("Con batería", Color::white(0.92))
     };
-    let short = if p.charging || p.on_ac { "Plugged in" } else { "On battery" };
+    let short = if p.charging || p.on_ac { "Conectado" } else { "Con batería" };
     Tile {
         icon: if p.charging { Icon::Bolt } else { Icon::Battery },
-        label: "Battery",
+        label: "Batería",
         frac: Some(f),
         color,
         value: format!("{percent}%"),
@@ -840,10 +840,10 @@ fn battery_tile(p: &PowerState) -> Tile {
 fn uptime_tile(st: &AppState) -> Tile {
     let s = &st.stats;
     if !s.valid {
-        return placeholder(Icon::Clock, "Uptime");
+        return placeholder(Icon::Clock, "Encendido");
     }
     let (detail, detail_short) = boot_label(&st.local, s.uptime_s, st.settings.use_24h).unwrap_or_default();
-    Tile { icon: Icon::Clock, label: "Uptime", frac: None, color: Color::white(0.92), value: fmt_uptime(s.uptime_s), detail, detail_short }
+    Tile { icon: Icon::Clock, label: "Encendido", frac: None, color: Color::white(0.92), value: fmt_uptime(s.uptime_s), detail, detail_short }
 }
 
 // ------------------------------------------------------------------ formatting
@@ -907,12 +907,12 @@ fn boot_label(now: &LocalDateTime, uptime_s: u64, use_24h: bool) -> Option<(Stri
     let clock = fmt_clock(&boot, use_24h);
     let ago = today - boot_day;
     Some(if ago <= 0 {
-        (format!("Since {clock}"), "Since today".to_string())
+        (format!("Desde las {clock}"), "Desde hoy".to_string())
     } else if ago < 7 {
         let wd = WEEKDAY_SHORT[weekday_from_days(boot_day) as usize % 7];
-        (format!("Since {wd} {clock}"), format!("Since {wd}"))
+        (format!("Desde el {wd} a las {clock}"), format!("Desde el {wd}"))
     } else {
-        let s = format!("Since {} {}", day, MONTH_SHORT[(month.clamp(1, 12) - 1) as usize]);
+        let s = format!("Desde {} {}", day, MONTH_SHORT[(month.clamp(1, 12) - 1) as usize]);
         (s.clone(), s)
     })
 }
@@ -957,7 +957,7 @@ mod tests {
     fn boot_labels() {
         let now = dt(2026, 10, 24, 10, 30); // Saturday
         let (full, short) = boot_label(&now, 3600, true).unwrap();
-        assert_eq!((full.as_str(), short.as_str()), ("Since 09:30", "Since today"));
+        assert_eq!((full.as_str(), short.as_str()), ("Since 09:30", "Desde hoy"));
         let (full, short) = boot_label(&now, 5 * 86_400, true).unwrap();
         assert_eq!((full.as_str(), short.as_str()), ("Since Mon 10:30", "Since Mon"));
         let (full, _) = boot_label(&now, 30 * 86_400, true).unwrap();

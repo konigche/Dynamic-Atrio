@@ -1258,7 +1258,7 @@ fn kinds(ui: &mut Ui, sh: &mut Sheet, area: Rect, act: &mut Act) {
         }
     }
     // Its one button at the right edge, where the next step has Add.
-    if ui.pill(wid("caffeine.back"), buttons(area).1, "Back", None, PillStyle::Utility).clicked {
+    if ui.pill(wid("caffeine.back"), buttons(area).1, "Atrás", None, PillStyle::Utility).clicked {
         *act = Act::Close;
     }
 }
@@ -1335,7 +1335,7 @@ fn details(ui: &mut Ui, st: &mut AppState, sh: &mut Sheet, kind: Kind, area: Rec
         ui.c.text(&warn, Rect::new(area.x, y + 20.0, area.w, 18.0), &TextStyle::body().color(palette::ORANGE));
     }
     let (back, add_r) = buttons(area);
-    if ui.pill(wid("caffeine.back"), back, "Back", None, PillStyle::Utility).clicked {
+    if ui.pill(wid("caffeine.back"), back, "Atrás", None, PillStyle::Utility).clicked {
         sh.kind = None;
     }
     if ui.pill(wid("caffeine.sheet.add"), add_r, "Add", None, PillStyle::Primary(st.accent)).clicked {
@@ -1502,7 +1502,7 @@ mod tests {
                 inside(r, "a kind");
                 assert!(r.bottom() < back.y && r.w >= 100.0, "{r:?}: a kind's name fits");
             }
-            inside(back, "Back");
+            inside(back, "Atrás");
             inside(add, "Add");
             let cx = a.x + LABEL_W;
             let top = a.y + SHEET_TOP;

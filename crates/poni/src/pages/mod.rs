@@ -163,26 +163,26 @@ impl PageKind {
 
     pub fn title(self) -> &'static str {
         match self {
-            PageKind::Media => "Music",
+            PageKind::Media => "Música",
             PageKind::Focus => "Focus",
             PageKind::Ai => "AI",
             PageKind::Health => "Health",
             PageKind::Ielts => "IELTS",
             PageKind::Notes => "Notes",
-            PageKind::Shelf => "Shelf",
-            PageKind::Tasks => "Tasks",
+            PageKind::Shelf => "Archivos",
+            PageKind::Tasks => "Tareas",
             PageKind::Today => "Today",
-            PageKind::System => "System",
-            PageKind::Script => "Script",
+            PageKind::System => "Sistema",
+            PageKind::Script => "Guion",
             PageKind::Record => "Record",
             PageKind::Oyenza => "Oyenza",
             PageKind::Prayer => "Prayer",
             PageKind::Stocks => "Stocks",
             PageKind::Caffeine => "Caffeine",
             PageKind::Downloads => "Downloads",
-            PageKind::Notifications => "Notifications",
-            PageKind::Addons => "Add-ons",
-            PageKind::Settings => "Settings",
+            PageKind::Notifications => "Avisos",
+            PageKind::Addons => "Complementos",
+            PageKind::Settings => "Ajustes",
         }
     }
 
@@ -694,10 +694,10 @@ pub(crate) fn draw_header(ui: &mut Ui, st: &mut AppState, r: Rect, page: PageKin
     }
     let text = match row.get(slot) {
         Some(p) => p.title(),
-        None if slot == GEAR_SLOT && page == PageKind::Settings => "Close settings",
-        None if slot == GEAR_SLOT => "Settings",
-        None if st.pinned => "Unpin",
-        None => "Keep open",
+        None if slot == GEAR_SLOT && page == PageKind::Settings => "Cerrar ajustes",
+        None if slot == GEAR_SLOT => "Ajustes",
+        None if st.pinned => "Desfijar",
+        None => "Mantener abierta",
     };
     Some(Tip { anchor, text, alpha })
 }

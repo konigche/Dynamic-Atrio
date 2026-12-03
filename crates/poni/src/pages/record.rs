@@ -227,14 +227,14 @@ fn draw_recording(ui: &mut Ui, st: &mut AppState, area: Rect) {
             Target::Area => "Drag over the part to record",
         },
         Phase::Recording => "Recording",
-        Phase::Paused => "Paused",
+        Phase::Paused => "En pausa",
         Phase::Stopping => "Saving\u{2026}",
         Phase::Idle => "",
     };
     ui.c.text(status, Rect::new(area.x + TIME_X, y + time_h + 2.0, 240.0, 18.0), &TextStyle::footnote().color(palette::TEXT_DIM));
 
     // Stop on the right, Pause or Resume before it.
-    let stop = "Stop";
+    let stop = "Detener";
     let sw = ui.pill_width(stop, true, false).max(96.0);
     let stop_r = Rect::new(area.right() - sw, cy - PILL_REGULAR / 2.0, sw, PILL_REGULAR);
     let busy = matches!(phase, Phase::Starting | Phase::Stopping);
@@ -243,8 +243,8 @@ fn draw_recording(ui: &mut Ui, st: &mut AppState, area: Rect) {
     } else if ui.pill(wid("record.stop"), stop_r, stop, Some(Icon::Stop), PillStyle::Primary(palette::RED)).clicked {
         st.cmd(Command::RecordStop);
     }
-    let (label, icon, cmd) = if paused { ("Resume", Icon::Play, Command::RecordResume) } else { ("Pause", Icon::Pause, Command::RecordPause) };
-    let pw = ["Pause", "Resume"].iter().map(|l| ui.pill_width(l, true, false)).fold(0.0, f32::max);
+    let (label, icon, cmd) = if paused { ("Seguir", Icon::Play, Command::RecordResume) } else { ("Pausar", Icon::Pause, Command::RecordPause) };
+    let pw = ["Pausar", "Seguir"].iter().map(|l| ui.pill_width(l, true, false)).fold(0.0, f32::max);
     let pause_r = Rect::new(stop_r.x - PILL_GAP - pw, stop_r.y, pw, PILL_REGULAR);
     if busy {
         disabled_pill(ui, pause_r, label, icon);

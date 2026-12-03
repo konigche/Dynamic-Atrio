@@ -272,7 +272,7 @@ mod tests {
 
     fn fullscreen_choices(s: &Settings) -> Vec<(String, MenuCmd, bool)> {
         let items = menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None);
-        let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "In full-screen apps")) else {
+        let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Con apps en pantalla completa")) else {
             panic!("no full-screen submenu");
         };
         items
@@ -375,7 +375,7 @@ mod tests {
 
     fn idle_choices(s: &Settings) -> Vec<(String, bool)> {
         let items = menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None);
-        let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Idle look")) else {
+        let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "En reposo")) else {
             panic!("no idle look submenu");
         };
         items
@@ -391,7 +391,7 @@ mod tests {
     fn status_bar_is_listed_only_in_the_pill_theme() {
         let pill = Settings { theme: Theme::Pill, idle_style: IdleStyle::Status, ..Settings::default() };
         let labels: Vec<String> = idle_choices(&pill).into_iter().map(|c| c.0).collect();
-        assert_eq!(labels, ["Clock", "Eyes", "Minimal", "Hidden until hover", "Status bar"]);
+        assert_eq!(labels, ["Reloj", "Ojos", "Mínima", "Hidden until hover", "Status bar"]);
         assert_eq!(idle_choices(&pill).last(), Some(&("Status bar".to_string(), true)));
         // Another theme draws the clock for the status bar: Clock is checked,
         // and Status comes back with Pill.
@@ -399,7 +399,7 @@ mod tests {
             let s = Settings { theme, ..pill.clone() };
             let choices = idle_choices(&s);
             assert_eq!(choices.len(), if theme == Theme::Diorama { 3 } else { 4 }, "{theme:?}");
-            assert_eq!(choices[0], ("Clock".to_string(), true), "{theme:?}");
+            assert_eq!(choices[0], ("Reloj".to_string(), true), "{theme:?}");
             assert!(choices.iter().skip(1).all(|c| !c.1), "{theme:?}");
             assert!(choices.iter().all(|c| c.0 != "Status bar"), "{theme:?}");
         }
@@ -407,7 +407,7 @@ mod tests {
         // alone, and nothing until the pointer comes. It has no eyes: a
         // setting left on Eyes shows the picture alone, so Minimal is checked.
         let diorama = Settings { theme: Theme::Diorama, idle_style: IdleStyle::Minimal, ..Settings::default() };
-        let looks = [("Clock".to_string(), false), ("Minimal".to_string(), true), ("Hidden until hover".to_string(), false)];
+        let looks = [("Reloj".to_string(), false), ("Mínima".to_string(), true), ("Hidden until hover".to_string(), false)];
         assert_eq!(idle_choices(&diorama), looks);
         assert_eq!(idle_choices(&Settings { idle_style: IdleStyle::Eyes, ..diorama }), looks);
     }
@@ -427,7 +427,7 @@ mod tests {
 
     fn theme_choices(s: &Settings) -> Vec<(String, MenuCmd, bool)> {
         let items = menu_items(s, false, &OyenzaLink::Off, false, UpdateLine::None);
-        let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Theme")) else {
+        let Some(MenuItem::Sub { items, .. }) = items.into_iter().find(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Tema")) else {
             panic!("no theme submenu");
         };
         items
@@ -441,7 +441,7 @@ mod tests {
 
     #[test]
     fn the_theme_submenu_has_every_theme_and_checks_the_one_in_use() {
-        let names = ["Classic", "Oyen", "Glass", "Pill", "Diorama"];
+        let names = ["Clásico", "Crema", "Cristal", "Píldora", "Diorama"];
         let choices = theme_choices(&Settings::default());
         assert_eq!(choices.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), names);
         for (i, (label, cmd, _)) in choices.iter().enumerate() {
@@ -457,7 +457,7 @@ mod tests {
     fn start_with_windows_follows_the_full_screen_submenu() {
         // Over maximized windows (Step aside) is gone: nothing sits between them.
         let items = menu_items(&Settings::default(), false, &OyenzaLink::Off, false, UpdateLine::None);
-        let fs = items.iter().position(|i| matches!(i, MenuItem::Sub { label, .. } if label == "In full-screen apps")).expect("full-screen submenu");
+        let fs = items.iter().position(|i| matches!(i, MenuItem::Sub { label, .. } if label == "Con apps en pantalla completa")).expect("full-screen submenu");
         assert!(matches!(items.get(fs + 1), Some(MenuItem::Item { cmd: MenuCmd::ToggleAutostart, .. })));
     }
 
@@ -470,9 +470,9 @@ mod tests {
             assert_eq!(
                 choices,
                 vec![
-                    ("Hide".to_string(), MenuCmd::SetHideFullscreen(true), hide),
-                    ("Stay on top".to_string(), MenuCmd::SetHideFullscreen(false), !hide),
-                    ("Show FPS, GPU and CPU over games".to_string(), MenuCmd::ToggleGameStats, false),
+                    ("Ocultar".to_string(), MenuCmd::SetHideFullscreen(true), hide),
+                    ("Quedarse encima".to_string(), MenuCmd::SetHideFullscreen(false), !hide),
+                    ("Mostrar FPS, GPU y CPU sobre juegos".to_string(), MenuCmd::ToggleGameStats, false),
                     ("Only for a few seconds (no added delay)".to_string(), MenuCmd::ToggleGamePeek, false),
                 ]
             );

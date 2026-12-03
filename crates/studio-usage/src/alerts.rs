@@ -199,23 +199,23 @@ fn step(before: Option<&Snapshot>, after: &Snapshot, now: i64, cfg: &AlertCfg) -
     let said = if !blocked_before && turns.iter().any(|t| from(t) < 100 && is(t) >= 100) {
         // Out until the last of them resets: that one names the notice.
         seen.windows.iter().filter(|w| out(w)).max_by_key(|w| later(w)).map(|w| {
-            let mut a = alert(AlertKind::Out, limit_words(format!("{name}: {} used up", w.label), format!("{name}: 100% used"), w, when(w, now, cfg, "None left for now")));
+            let mut a = alert(AlertKind::Out, limit_words(format!("{name}: {} agotado", w.label), format!("{name}: 100% usado"), w, when(w, now, cfg, "No queda nada por ahora")));
             a.nudge = (cfg.inference && after.provider != ProviderId::Oyenza).then(|| NUDGE.to_string());
             a
         })
     } else if let Some(left) = low {
         let left = Money { micros: left.max(0), currency: "USD".into() };
-        Some(alert(AlertKind::Low, (format!("{name}: {} left", left.fmt()), "Top up to keep going".into())))
+        Some(alert(AlertKind::Low, (format!("{name}: quedan {}", left.fmt()), "Recarga para seguir".into())))
     } else if blocked {
         None
     } else if let Some(t) = turns.iter().filter(|t| from(t) < line && is(t) >= line && is(t) < 100).max_by_key(|t| (is(t), later(&seen.windows[t.i]))) {
         let (w, p) = (&seen.windows[t.i], is(t));
-        let left = format!("{}% left", 100 - p);
-        Some(alert(AlertKind::Near(p as u8), limit_words(format!("{name}: {p}% of {}", w.label), format!("{name}: {p}% used"), w, when(w, now, cfg, &left))))
+        let left = format!("queda {}%", 100 - p);
+        Some(alert(AlertKind::Near(p as u8), limit_words(format!("{name}: {p}% de {}", w.label), format!("{name}: {p}% usado"), w, when(w, now, cfg, &left))))
     } else {
         turns.iter().filter(|t| t.reset && t.was >= line && is(t) < line).max_by_key(|t| t.was).map(|t| {
             let label = seen.windows[t.i].label.trim();
-            alert(AlertKind::Back, (format!("{name} is back"), if label.is_empty() { "Limit reset".into() } else { format!("{label} reset") }))
+            alert(AlertKind::Back, (format!("{name} volvió"), if label.is_empty() { "Límite reiniciado".into() } else { format!("{label} reiniciado") }))
         })
     };
     (said, seen)
@@ -240,7 +240,7 @@ fn limit_words(long: String, short: String, w: &Window, when: String) -> (String
 /// "Resets 14:20", or `none` when the service gave no reset time.
 fn when(w: &Window, now: i64, cfg: &AlertCfg, none: &str) -> String {
     match w.resets_at {
-        Some(t) => format!("Resets {}", reset_time(t, now, cfg.offset_min, cfg.use_24h)),
+        Some(t) => format!("Se reinicia {}", reset_time(t, now, cfg.offset_min, cfg.use_24h)),
         None => none.to_string(),
     }
 }
@@ -280,13 +280,13 @@ mod tests {
     use crate::{parse_time, Source, WindowKind};
     use ProviderId::*;
 
-    /// Tue 27 Oct 2026 05:00 UTC: noon in Jakarta.
+    /// Mar 27 oct 2026 05:00 UTC: noon in Jakarta.
     const NOW: i64 = 1_793_077_200;
     const WIB: i32 = 420;
     const H: i64 = 3600;
     /// 14:20 in Jakarta.
     const FIVE_RESET: i64 = NOW + 2 * H + 20 * 60;
-    /// Thu 29 Oct 09:00 in Jakarta.
+    /// Jue 29 oct 09:00 in Jakarta.
     const WEEK_RESET: i64 = NOW + 45 * H;
 
     fn cfg() -> AlertCfg {
@@ -337,11 +337,11 @@ mod tests {
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Claude, vec![five(0.7)]), snap(Claude, vec![five(0.9)]), snap(Claude, vec![five(0.95)])], &cfg());
         assert!(said[0].is_empty() && said[2].is_empty());
-        assert_eq!(said[1], vec![Alert { provider: Claude, kind: AlertKind::Near(90), title: "Claude Code: 90% of 5-hour".into(), subtitle: "Resets 14:20".into(), nudge: None }]);
+        assert_eq!(said[1], vec![Alert { provider: Claude, kind: AlertKind::Near(90), title: "Claude Code: 90% de 5-hour".into(), subtitle: "Se reinicia 14:20".into(), nudge: None }]);
         // Exactly on the line counts, whatever the float did.
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Codex, vec![five(0.79)]), snap(Codex, vec![five(160.0 / 200.0)])], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Near(80), "Codex: 80% of 5-hour", "Resets 14:20")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Near(80), "Codex: 80% de 5-hour", "Se reinicia 14:20")]);
     }
 
     #[test]
@@ -350,19 +350,19 @@ mod tests {
         let readings: Vec<Snapshot> = [0.78, 0.81, 0.79, 0.80, 0.795, 0.83, 0.799, 0.81, 0.7999].iter().map(|&u| snap(Codex, vec![five(u)])).collect();
         let mut m = Memory::default();
         let said: Vec<Alert> = feed(&mut m, &readings, &cfg()).concat();
-        assert_eq!(words(&said), [(AlertKind::Near(81), "Codex: 81% of 5-hour", "Resets 14:20")]);
+        assert_eq!(words(&said), [(AlertKind::Near(81), "Codex: 81% de 5-hour", "Se reinicia 14:20")]);
         // The same wobble at the top: one Out.
         let readings: Vec<Snapshot> = [0.9, 1.0, 0.99, 1.0, 0.98, 1.01].iter().map(|&u| snap(Codex, vec![five(u)])).collect();
         let mut m = Memory::default();
         let said: Vec<Alert> = feed(&mut m, &readings, &cfg()).concat();
-        assert_eq!(words(&said), [(AlertKind::Out, "Codex: 5-hour used up", "Resets 14:20")]);
+        assert_eq!(words(&said), [(AlertKind::Out, "Codex: 5-hour agotado", "Se reinicia 14:20")]);
     }
 
     #[test]
     fn running_out_outranks_near() {
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Codex, vec![five(0.5)]), snap(Codex, vec![five(1.0)])], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Out, "Codex: 5-hour used up", "Resets 14:20")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Out, "Codex: 5-hour agotado", "Se reinicia 14:20")]);
         assert_eq!(said[1][0].nudge, None);
     }
 
@@ -374,7 +374,7 @@ mod tests {
         assert!(m.changes(&snap(Codex, vec![five(1.0)]), FIVE_RESET - 60, &cfg()).is_empty());
         // The next reading is from the new period.
         let fresh = snap(Codex, vec![Window::new(WindowKind::Session, "5-hour", 0.02).resets(Some(FIVE_RESET + 18_000)).length(Some(18_000))]);
-        assert_eq!(words(&m.changes(&fresh, FIVE_RESET + 120, &cfg())), [(AlertKind::Back, "Codex is back", "5-hour reset")]);
+        assert_eq!(words(&m.changes(&fresh, FIVE_RESET + 120, &cfg())), [(AlertKind::Back, "Codex volvió", "5-hour reiniciado")]);
         assert!(m.changes(&fresh, FIVE_RESET + 300, &cfg()).is_empty());
     }
 
@@ -385,14 +385,14 @@ mod tests {
         old.source = Source::Local;
         let mut m = Memory::default();
         m.changes(&old, NOW, &cfg());
-        assert_eq!(words(&m.changes(&old, FIVE_RESET + 60, &cfg())), [(AlertKind::Back, "Codex is back", "5-hour reset")]);
+        assert_eq!(words(&m.changes(&old, FIVE_RESET + 60, &cfg())), [(AlertKind::Back, "Codex volvió", "5-hour reiniciado")]);
         assert!(m.changes(&old, FIVE_RESET + 360, &cfg()).is_empty());
         // The same line without a reset time of its own takes the one known.
         let mut m = Memory::default();
         m.changes(&snap(Codex, vec![five(0.97)]), NOW, &cfg());
         let mut bare = snap(Codex, vec![Window::new(WindowKind::Session, "5-hour", 0.97)]);
         bare.as_of = NOW;
-        assert_eq!(words(&m.changes(&bare, FIVE_RESET + 60, &cfg())), [(AlertKind::Back, "Codex is back", "5-hour reset")]);
+        assert_eq!(words(&m.changes(&bare, FIVE_RESET + 60, &cfg())), [(AlertKind::Back, "Codex volvió", "5-hour reiniciado")]);
     }
 
     #[test]
@@ -401,7 +401,7 @@ mod tests {
         m.changes(&snap(Claude, vec![five(0.7)]), NOW, &cfg());
         assert_eq!(m.changes(&snap(Claude, vec![five(0.85)]), NOW + 60, &cfg()).len(), 1);
         let fresh = snap(Claude, vec![Window::new(WindowKind::Session, "5-hour", 0.0).resets(Some(FIVE_RESET + 18_000))]);
-        assert_eq!(words(&m.changes(&fresh, FIVE_RESET + 60, &cfg())), [(AlertKind::Back, "Claude Code is back", "5-hour reset")]);
+        assert_eq!(words(&m.changes(&fresh, FIVE_RESET + 60, &cfg())), [(AlertKind::Back, "Claude Code volvió", "5-hour reiniciado")]);
         // Under the line all period long, a reset says nothing.
         let mut m = Memory::default();
         m.changes(&snap(Claude, vec![five(0.5)]), NOW, &cfg());
@@ -413,14 +413,14 @@ mod tests {
         let mut m = Memory::default();
         m.changes(&snap(Codex, vec![five(1.0)]), NOW, &cfg());
         let busy = snap(Codex, vec![Window::new(WindowKind::Session, "5-hour", 0.86).resets(Some(FIVE_RESET + 18_000))]);
-        assert_eq!(words(&m.changes(&busy, FIVE_RESET + 3 * H, &cfg())), [(AlertKind::Near(86), "Codex: 86% of 5-hour", "Resets 19:20")]);
+        assert_eq!(words(&m.changes(&busy, FIVE_RESET + 3 * H, &cfg())), [(AlertKind::Near(86), "Codex: 86% de 5-hour", "Se reinicia 19:20")]);
     }
 
     #[test]
     fn back_waits_while_another_window_is_still_out() {
         let mut m = Memory::default();
         m.changes(&snap(Codex, vec![five(0.9), weekly(0.9)]), NOW, &cfg());
-        assert_eq!(words(&m.changes(&snap(Codex, vec![five(1.0), weekly(1.0)]), NOW + 60, &cfg())), [(AlertKind::Out, "Codex: Weekly used up", "Resets Thu 09:00")]);
+        assert_eq!(words(&m.changes(&snap(Codex, vec![five(1.0), weekly(1.0)]), NOW + 60, &cfg())), [(AlertKind::Out, "Codex: Weekly agotado", "Se reinicia Jue 09:00")]);
         // The 5-hour comes back, the week is still out: Codex isn't back.
         let five_fresh = Window::new(WindowKind::Session, "5-hour", 0.0).resets(Some(FIVE_RESET + 18_000)).length(Some(18_000));
         assert!(m.changes(&snap(Codex, vec![five_fresh.clone(), weekly(1.0)]), FIVE_RESET + 60, &cfg()).is_empty());
@@ -428,7 +428,7 @@ mod tests {
         assert!(m.changes(&snap(Codex, vec![five_fresh.clone()]), FIVE_RESET + 120, &cfg()).is_empty());
         // The week resets: now it is.
         let week_fresh = Window::new(WindowKind::Weekly, "Weekly", 0.0).resets(Some(WEEK_RESET + 7 * 24 * H));
-        assert_eq!(words(&m.changes(&snap(Codex, vec![five_fresh, week_fresh]), WEEK_RESET + 60, &cfg())), [(AlertKind::Back, "Codex is back", "Weekly reset")]);
+        assert_eq!(words(&m.changes(&snap(Codex, vec![five_fresh, week_fresh]), WEEK_RESET + 60, &cfg())), [(AlertKind::Back, "Codex volvió", "Weekly reiniciado")]);
     }
 
     #[test]
@@ -436,11 +436,11 @@ mod tests {
         // Both pass the line: the fuller one.
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Codex, vec![five(0.7), weekly(0.75)]), snap(Codex, vec![five(0.85), weekly(0.82)])], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Near(85), "Codex: 85% of 5-hour", "Resets 14:20")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Near(85), "Codex: 85% de 5-hour", "Se reinicia 14:20")]);
         // One runs out as the other passes the line: out.
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Codex, vec![five(0.9), weekly(0.7)]), snap(Codex, vec![five(1.0), weekly(0.85)])], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Out, "Codex: 5-hour used up", "Resets 14:20")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Out, "Codex: 5-hour agotado", "Se reinicia 14:20")]);
         // Out of the week already, the 5-hour running out too says nothing new.
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Codex, vec![five(0.5), weekly(1.0)]), snap(Codex, vec![five(1.0), weekly(1.0)])], &cfg());
@@ -452,9 +452,9 @@ mod tests {
         let twelve = AlertCfg { use_24h: false, ..cfg() };
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Claude, vec![five(0.5), weekly(0.5)]), snap(Claude, vec![five(0.9), weekly(0.5)])], &twelve);
-        assert_eq!(words(&said[1]), [(AlertKind::Near(90), "Claude Code: 90% of 5-hour", "Resets 2:20 PM")]);
-        assert_eq!(reset_time(WEEK_RESET, NOW, WIB, false), "Thu 9:00 AM");
-        assert_eq!(reset_time(parse_time("2026-10-27T17:00:00Z").unwrap(), NOW, WIB, false), "Wed 12:00 AM");
+        assert_eq!(words(&said[1]), [(AlertKind::Near(90), "Claude Code: 90% de 5-hour", "Se reinicia 2:20 PM")]);
+        assert_eq!(reset_time(WEEK_RESET, NOW, WIB, false), "Jue 9:00 AM");
+        assert_eq!(reset_time(parse_time("2026-10-27T17:00:00Z").unwrap(), NOW, WIB, false), "Mié 12:00 AM");
         assert_eq!(reset_time(NOW, NOW - 60, WIB, false), "12:00 PM");
     }
 
@@ -463,22 +463,22 @@ mod tests {
         // 23:30 in Jakarta, a reset at 01:00: Wednesday there, though still
         // Tuesday in UTC.
         let (now, at) = (parse_time("2026-10-27T16:30:00Z").unwrap(), parse_time("2026-10-27T18:00:00Z").unwrap());
-        assert_eq!(reset_time(at, now, WIB, true), "Wed 01:00");
+        assert_eq!(reset_time(at, now, WIB, true), "Mié 01:00");
         assert_eq!(reset_time(at, now, 0, true), "18:00");
         // West of UTC: 22:00 on Tuesday in Bogotá, the reset at 01:00.
         let (now, at) = (parse_time("2026-10-28T03:00:00Z").unwrap(), parse_time("2026-10-28T06:00:00Z").unwrap());
-        assert_eq!(reset_time(at, now, -300, true), "Wed 01:00");
+        assert_eq!(reset_time(at, now, -300, true), "Mié 01:00");
         // A week or more away: the date, never a weekday that reads as this one.
-        assert_eq!(reset_time(NOW + 7 * 24 * H - 3 * H, NOW, WIB, true), "Tue 3 Nov");
-        assert_eq!(reset_time(NOW + 6 * 24 * H, NOW, WIB, true), "Mon 12:00");
+        assert_eq!(reset_time(NOW + 7 * 24 * H - 3 * H, NOW, WIB, true), "Mar 3 nov");
+        assert_eq!(reset_time(NOW + 6 * 24 * H, NOW, WIB, true), "Lun 12:00");
         // Seconds before the minute read as the minute.
         assert_eq!(reset_time(FIVE_RESET - 1, NOW, WIB, true), "14:20");
-        assert_eq!(reset_time(parse_time("2026-10-27T16:59:45Z").unwrap(), NOW, WIB, true), "Wed 00:00");
+        assert_eq!(reset_time(parse_time("2026-10-27T16:59:45Z").unwrap(), NOW, WIB, true), "Mié 00:00");
         // And in a notice.
         let mut m = Memory::default();
         let late = |used| snap(Codex, vec![Window::new(WindowKind::Session, "5-hour", used).resets(Some(at))]);
         m.changes(&late(0.5), now - 60, &AlertCfg { offset_min: -300, ..cfg() });
-        assert_eq!(words(&m.changes(&late(0.9), now, &AlertCfg { offset_min: -300, ..cfg() })), [(AlertKind::Near(90), "Codex: 90% of 5-hour", "Resets Wed 01:00")]);
+        assert_eq!(words(&m.changes(&late(0.9), now, &AlertCfg { offset_min: -300, ..cfg() })), [(AlertKind::Near(90), "Codex: 90% de 5-hour", "Se reinicia Mié 01:00")]);
     }
 
     #[test]
@@ -486,7 +486,7 @@ mod tests {
         let mut m = Memory::default();
         let said = feed(&mut m, &[balance(Oyenza, 4.2), balance(Oyenza, 1.5), balance(Oyenza, 0.8), balance(Oyenza, 0.6)], &cfg());
         assert_eq!(said.iter().map(Vec::len).collect::<Vec<_>>(), [0, 0, 1, 0]);
-        assert_eq!(words(&said[2]), [(AlertKind::Low, "Oyenza Inference: $0.80 left", "Top up to keep going")]);
+        assert_eq!(words(&said[2]), [(AlertKind::Low, "Oyenza Inference: quedan $0.80", "Recarga para seguir")]);
         assert_eq!(said[2][0].nudge, None);
         // A refund or a small top-up, then under again: nothing new.
         let said = feed(&mut m, &[balance(Oyenza, 1.2), balance(Oyenza, 0.9)], &cfg());
@@ -496,11 +496,11 @@ mod tests {
         assert!(m.changes(&balance(Oyenza, 0.7), NOW, &cfg()).is_empty());
         // A real top-up, spent down again: said again.
         let said = feed(&mut m, &[balance(Oyenza, 10.0), balance(Oyenza, 0.5)], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Low, "Oyenza Inference: $0.50 left", "Top up to keep going")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Low, "Oyenza Inference: quedan $0.50", "Recarga para seguir")]);
         // Overdrawn reads as nothing left.
         let mut m = Memory::default();
         let said = feed(&mut m, &[balance(OpenRouter, 3.0), balance(OpenRouter, -0.25)], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Low, "OpenRouter: $0.00 left", "Top up to keep going")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Low, "OpenRouter: quedan $0.00", "Recarga para seguir")]);
         // No floor, no notice; and euros aren't dollars.
         let mut m = Memory::default();
         assert!(feed(&mut m, &[balance(Oyenza, 4.2), balance(Oyenza, 0.1)], &AlertCfg { floor_usd: 0.0, ..cfg() }).concat().is_empty());
@@ -518,7 +518,7 @@ mod tests {
         let opus = |used| Window::new(WindowKind::Weekly, "Weekly · Opus", used).resets(Some(WEEK_RESET));
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Claude, vec![weekly(0.5), opus(0.7)]), snap(Claude, vec![opus(0.85), weekly(0.5)])], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Near(85), "Claude Code: 85% of Weekly · Opus", "Resets Thu 09:00")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Near(85), "Claude Code: 85% de Weekly · Opus", "Se reinicia Jue 09:00")]);
         // The same label on another kind is another window: its first reading says nothing.
         let mut m = Memory::default();
         let monthly = Window::new(WindowKind::Monthly, "Weekly", 0.9);
@@ -534,7 +534,7 @@ mod tests {
         let mut m = Memory::default();
         m.changes(&snap(Codex, vec![five(0.5), weekly(1.0)]), NOW, &cfg());
         assert!(m.changes(&snap(Codex, vec![five(0.5)]), WEEK_RESET - 60, &cfg()).is_empty());
-        assert_eq!(words(&m.changes(&snap(Codex, vec![five(0.5)]), WEEK_RESET + 60, &cfg())), [(AlertKind::Back, "Codex is back", "Weekly reset")]);
+        assert_eq!(words(&m.changes(&snap(Codex, vec![five(0.5)]), WEEK_RESET + 60, &cfg())), [(AlertKind::Back, "Codex volvió", "Weekly reiniciado")]);
         let week_fresh = Window::new(WindowKind::Weekly, "Weekly", 0.01).resets(Some(WEEK_RESET + 7 * 24 * H));
         assert!(m.changes(&snap(Codex, vec![five(0.5), week_fresh]), WEEK_RESET + 120, &cfg()).is_empty());
     }
@@ -574,8 +574,8 @@ mod tests {
         let premium = |used| Window::new(WindowKind::Monthly, "Premium requests", used).resets(Some(dec1));
         let mut m = Memory::default();
         let said = feed(&mut m, &[snap(Copilot, vec![premium(0.5)]), snap(Copilot, vec![premium(0.9)]), snap(Copilot, vec![premium(1.0)])], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Near(90), "GitHub Copilot: 90% used", "Premium requests · resets Tue 1 Dec")]);
-        assert_eq!(words(&said[2]), [(AlertKind::Out, "GitHub Copilot: 100% used", "Premium requests · resets Tue 1 Dec")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Near(90), "GitHub Copilot: 90% usado", "Premium requests · se reinicia Mar 1 dic")]);
+        assert_eq!(words(&said[2]), [(AlertKind::Out, "GitHub Copilot: 100% usado", "Premium requests · se reinicia Mar 1 dic")]);
     }
 
     #[test]
@@ -583,11 +583,11 @@ mod tests {
         let bare = |used| snap(Zai, vec![Window::new(WindowKind::Session, "5-hour", used)]);
         let mut m = Memory::default();
         let said = feed(&mut m, &[bare(0.5), bare(0.9), bare(0.7), bare(1.0), bare(0.5), bare(0.1), bare(0.5)], &cfg());
-        assert_eq!(words(&said[1]), [(AlertKind::Near(90), "Z.ai GLM: 90% of 5-hour", "10% left")]);
-        assert_eq!(words(&said[3]), [(AlertKind::Out, "Z.ai GLM: 5-hour used up", "None left for now")]);
+        assert_eq!(words(&said[1]), [(AlertKind::Near(90), "Z.ai GLM: 90% de 5-hour", "queda 10%")]);
+        assert_eq!(words(&said[3]), [(AlertKind::Out, "Z.ai GLM: 5-hour agotado", "No queda nada por ahora")]);
         // A dip that stays above half the line is not a reset; a clear drop is.
         assert!(said[2].is_empty() && said[4].is_empty() && said[6].is_empty());
-        assert_eq!(words(&said[5]), [(AlertKind::Back, "Z.ai GLM is back", "5-hour reset")]);
+        assert_eq!(words(&said[5]), [(AlertKind::Back, "Z.ai GLM volvió", "5-hour reiniciado")]);
     }
 
     /// About what the UI font's letters take, erring wide (as

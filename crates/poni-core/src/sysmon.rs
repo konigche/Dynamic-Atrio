@@ -39,12 +39,12 @@ impl Module {
         match self {
             Module::Cpu => "CPU",
             Module::Gpu => "GPU",
-            Module::Memory => "Memory",
-            Module::Drives => "Drives",
-            Module::Network => "Network",
-            Module::Power => "Power",
-            Module::Battery => "Battery",
-            Module::Games => "Games",
+            Module::Memory => "Memoria",
+            Module::Drives => "Discos",
+            Module::Network => "Red",
+            Module::Power => "Energía",
+            Module::Battery => "Batería",
+            Module::Games => "Juegos",
         }
     }
 }
@@ -168,9 +168,9 @@ pub fn pressure_word(p: f32) -> &'static str {
     if p < 0.75 {
         "Normal"
     } else if p < 0.9 {
-        "Warning"
+        "Advertencia"
     } else {
-        "Critical"
+        "Crítico"
     }
 }
 
@@ -886,11 +886,11 @@ pub fn fmt_link(bps: u64) -> String {
 /// How busy the processor is, in words (the same words as Today's CPU ring).
 pub fn load_word(f: f32) -> &'static str {
     match f {
-        f if f < 0.10 => "Idle",
-        f if f < 0.35 => "Light load",
-        f if f < 0.70 => "Moderate",
-        f if f < 0.90 => "Busy",
-        _ => "Very busy",
+        f if f < 0.10 => "Inactivo",
+        f if f < 0.35 => "Carga ligera",
+        f if f < 0.70 => "Moderada",
+        f if f < 0.90 => "Ocupado",
+        _ => "Muy ocupado",
     }
 }
 
@@ -1224,7 +1224,7 @@ mod tests {
         assert_eq!(fmt_uptime(30), "0 min");
         assert_eq!((fmt_time_left(8_040), fmt_time_left(20)), ("2 h 14 min left".into(), "1 min left".into()));
         assert_eq!((fmt_watts(-8_200), fmt_watts(45_000)), ("8.2 W".into(), "45 W".into()));
-        assert_eq!((load_word(0.05), load_word(0.23), load_word(0.95)), ("Idle", "Light load", "Very busy"));
+        assert_eq!((load_word(0.05), load_word(0.23), load_word(0.95)), ("Inactivo", "Carga ligera", "Muy ocupado"));
         assert_eq!((display_name("chrome.exe"), display_name("Code.EXE"), display_name("System")), ("chrome".into(), "Code".into(), "System".into()));
     }
 
@@ -1291,7 +1291,7 @@ mod tests {
         // Parts that overrun the total are cut, never negative.
         let odd = MemoryReading { total: 10, wired: 8, compressed: 8, cached: 8, free: 8, ..MemoryReading::default() };
         assert_eq!(odd.parts().map(|(_, v)| v), [0, 8, 2, 0, 0]);
-        assert_eq!((pressure_word(m.pressure()), pressure_word(0.8), pressure_word(0.95)), ("Warning", "Warning", "Critical"));
+        assert_eq!((pressure_word(m.pressure()), pressure_word(0.8), pressure_word(0.95)), ("Advertencia", "Advertencia", "Crítico"));
         assert_eq!(pressure_word(0.5), "Normal");
     }
 
@@ -1360,7 +1360,7 @@ mod tests {
         assert_eq!((from(1), from(2), from(4), from(0)), (Some(Normal), Some(Warning), Some(Critical), None));
         // The needle follows how full memory is, inside the level's zone.
         assert_eq!(level_pressure(Normal, 0.4), 0.4);
-        for (level, word) in [(Normal, "Normal"), (Warning, "Warning"), (Critical, "Critical")] {
+        for (level, word) in [(Normal, "Normal"), (Warning, "Advertencia"), (Critical, "Crítico")] {
             for used in [0.0, 0.5, 0.75, 0.8, 0.9, 1.0, f32::NAN] {
                 let p = level_pressure(level, used);
                 assert_eq!(pressure_word(p), word, "{level:?} at {used}");

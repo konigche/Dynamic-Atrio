@@ -132,7 +132,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
 
     // ---- Input: the list's first row, sharing its checkbox and text columns.
     let input_r = Rect::new(area.x, area.y, area.w, INPUT_H);
-    let placeholder = if full { "Task list is full" } else { "Add a task, Enter to save" };
+    let placeholder = if full { "La lista está llena" } else { "Agrega una tarea, Enter para guardar" };
     let accent = st.accent;
     let resp = ui.text_input_row(wid("tasks.input"), input_r, &mut st.ui.task_input, placeholder, MAX_TASK_LEN, accent, Some(Icon::Plus));
     if resp.submitted {
@@ -154,7 +154,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
 
     if items.is_empty() {
         let hint_area = Rect::new(area.x, view.y, area.w, HEIGHT - LIST_TOP);
-        super::empty_state(ui, hint_area, Icon::ListChecks, "Nothing on your list", "Done tasks clear at the end of the day");
+        super::empty_state(ui, hint_area, Icon::ListChecks, "Nada en tu lista", "Las tareas hechas se borran al terminar el día");
         st.ui.task_scroll = 0.0;
         anim.scroll = 0.0;
         anim.rows.clear();
@@ -409,9 +409,9 @@ pub(crate) fn fade(ui: &mut Ui, r: Rect, top: bool) {
 /// `row`. Returns its left edge.
 fn undo_pill(ui: &mut Ui, st: &mut AppState, anim: &mut ListAnim, id: WidgetId, row: Rect) -> f32 {
     let accent = st.accent;
-    let w = ui.pill_width("Undo", true, true);
+    let w = ui.pill_width("Deshacer", true, true);
     let r = Rect::new(row.right() - w, row.y, w, row.h);
-    let clicked = ui.pill(id, r, "Undo", Some(Icon::Undo), PillStyle::UtilityAccent(accent)).clicked;
+    let clicked = ui.pill(id, r, "Deshacer", Some(Icon::Undo), PillStyle::UtilityAccent(accent)).clicked;
     if clicked {
         restore(st, anim);
     }
@@ -431,10 +431,10 @@ fn draw_footer(ui: &mut Ui, st: &mut AppState, r: Rect, day_start: i64, full: bo
     if anim.undo.is_some() {
         text_right = undo_pill(ui, st, anim, undo_id, r) - 12.0;
     } else if show_clear {
-        let w = ui.pill_width("Clear done", false, true);
+        let w = ui.pill_width("Borrar hechas", false, true);
         let pr = Rect::new(r.right() - w, r.y, w, r.h);
         text_right = pr.x - 12.0;
-        if ui.pill(wid("tasks.clear"), pr, "Clear done", None, PillStyle::Utility).clicked {
+        if ui.pill(wid("tasks.clear"), pr, "Borrar hechas", None, PillStyle::Utility).clicked {
             let removed: Vec<Task> = st.store.tasks.tasks.iter().filter(|t| t.done).cloned().collect();
             if st.store.tasks.clear_done() > 0 {
                 // The scroll offset is clamped to the shorter list on the next frame.
@@ -449,11 +449,11 @@ fn draw_footer(ui: &mut Ui, st: &mut AppState, r: Rect, day_start: i64, full: bo
     let tx = r.x + TEXT_X;
     let text_r = Rect::new(tx, r.y, (text_right - tx).max(0.0), r.h);
     let (text, color) = if full && show_clear {
-        ("List is full — clear done tasks to add more".to_string(), palette::ORANGE)
+        ("Lista llena: borra las hechas para agregar más".to_string(), palette::ORANGE)
     } else if full {
-        (format!("List is full ({MAX_TASKS} tasks)"), palette::ORANGE)
+        (format!("Lista llena ({MAX_TASKS} tareas)"), palette::ORANGE)
     } else if total > 0 && done == total {
-        ("All done for today".to_string(), palette::GREEN)
+        ("Todo listo por hoy".to_string(), palette::GREEN)
     } else {
         (format!("{done}/{total} done today"), palette::TEXT_DIM)
     };

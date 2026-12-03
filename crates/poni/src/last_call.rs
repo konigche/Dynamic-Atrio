@@ -319,7 +319,7 @@ mod tests {
         let mut st = state();
         let mut r = Reminder::default();
         r.tick(&mut st, true);
-        st.notify(Icon::Download, palette::BLUE, "Update available", "", f64::INFINITY, Some(NoticeAction::OpenUpdate));
+        st.notify(Icon::Download, palette::BLUE, "Actualización disponible", "", f64::INFINITY, Some(NoticeAction::OpenUpdate));
         set_clock(&mut st, due, 0);
         assert!(r.tick(&mut st, true));
         assert_eq!(st.notice.as_ref().map(|n| n.icon), Some(Icon::Coffee));

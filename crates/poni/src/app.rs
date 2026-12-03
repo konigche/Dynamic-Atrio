@@ -1023,7 +1023,7 @@ impl App {
         if floats != self.laid_floating {
             self.layout_surface();
             let (w, h) = (self.surface.w, self.surface.h);
-            self.log_queue.push(format!("island {}; window {w}x{h}", if floats { "floats below the top edge" } else { "hangs from the top edge" }));
+            self.log_queue.push(format!("island {}; window {w}x{h}", if floats { "flota debajo del borde" } else { "cuelga del borde superior" }));
         }
     }
 
@@ -1885,12 +1885,12 @@ impl App {
     fn use_apple_music_token(&mut self) {
         let text = services::clipboard::read_text(self.hwnd).unwrap_or_default();
         let Some(token) = poni_core::applemusic::clean_user_token(&text) else {
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "No Apple Music token copied", "Copy media-user-token first", 6.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se copió un token de Apple Music", "Primero copia el media-user-token", 6.0, None);
             return;
         };
         if let Err(e) = services::secret::save(&paths::apple_music_token_path(), &token) {
             pwarn!("apple music: cannot save the token ({e})");
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "Couldn't save the token", "Details in poni.log", 5.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo guardar el token", "Detalles en dynamic-atrio.log", 5.0, None);
             return;
         }
         pinfo!("apple music: token saved");
@@ -1899,13 +1899,13 @@ impl App {
             s.apple_music_token_changed();
         }
         self.refetch_lyrics();
-        self.st.notify(Icon::Lyrics, palette::BLUE, "Checking the Apple Music token", "One moment", 4.0, None);
+        self.st.notify(Icon::Lyrics, palette::BLUE, "Revisando el token de Apple Music", "Un momento", 4.0, None);
     }
 
     fn forget_apple_music_token(&mut self) {
         if let Err(e) = services::secret::delete(&paths::apple_music_token_path()) {
             pwarn!("apple music: cannot remove the token ({e})");
-            self.st.notify(Icon::Lyrics, palette::ORANGE, "Couldn't remove the token", "Details in poni.log", 5.0, None);
+            self.st.notify(Icon::Lyrics, palette::ORANGE, "No se pudo quitar el token", "Detalles en dynamic-atrio.log", 5.0, None);
             return;
         }
         pinfo!("apple music: token removed");
@@ -1913,15 +1913,15 @@ impl App {
             s.apple_music_token_changed();
         }
         self.refetch_lyrics();
-        self.st.notify(Icon::Lyrics, palette::BLUE, "Apple Music lyrics off", "Lyrics from LRCLIB only", 4.0, None);
+        self.st.notify(Icon::Lyrics, palette::BLUE, "Letras de Apple Music apagadas", "Solo letras de LRCLIB", 4.0, None);
     }
 
     fn on_apple_music(&mut self, status: AppleMusicStatus) {
         let (color, title, subtitle) = match status {
-            AppleMusicStatus::Accepted => (palette::GREEN, "Apple Music lyrics on", "LRCLIB fills in the rest"),
-            AppleMusicStatus::Rejected => (palette::ORANGE, "Apple Music token not accepted", "Copy a fresh one from music.apple.com"),
-            AppleMusicStatus::Unreachable => (palette::ORANGE, "Can't reach Apple Music", "Token saved; trying again later"),
-            AppleMusicStatus::NoAccess => (palette::ORANGE, "No lyrics from Apple Music", "They need an Apple Music subscription"),
+            AppleMusicStatus::Accepted => (palette::GREEN, "Letras de Apple Music activadas", "LRCLIB completa el resto"),
+            AppleMusicStatus::Rejected => (palette::ORANGE, "Token de Apple Music no aceptado", "Copia uno nuevo de music.apple.com"),
+            AppleMusicStatus::Unreachable => (palette::ORANGE, "No se puede llegar a Apple Music", "Token guardado; se reintentará después"),
+            AppleMusicStatus::NoAccess => (palette::ORANGE, "Sin letras de Apple Music", "Necesitan suscripción a Apple Music"),
         };
         self.st.notify(Icon::Lyrics, color, title, subtitle, 6.0, None);
     }
@@ -2462,7 +2462,7 @@ impl App {
                     }
                     Err(e) => {
                         pwarn!("settings.json not reloaded: {e}");
-                        self.st.notify(crate::icons::Icon::Sliders, palette::ORANGE, "Settings not reloaded", "settings.json has an error; see poni.log", 5.0, None);
+                        self.st.notify(crate::icons::Icon::Sliders, palette::ORANGE, "Ajustes sin recargar", "settings.json tiene un error; revisa dynamic-atrio.log", 5.0, None);
                     }
                 }
             }
@@ -4680,7 +4680,7 @@ impl App {
                 if let Some(last) = &self.st.notes.last {
                     let md = poni_core::notes::markdown(&last.notes, &last.started, false);
                     services::clipboard::set_text(self.hwnd, &md);
-                    self.st.ui.notes_note = Some(("Copied".into(), now + 2.0));
+                    self.st.ui.notes_note = Some(("Copiado".into(), now + 2.0));
                 }
             }
         }
@@ -4904,7 +4904,7 @@ impl App {
                     let text = services::clipboard::read_text(self.hwnd).map(|t| poni_core::script::clean(&t)).filter(|t| !t.is_empty());
                     match text {
                         Some(text) => pages::script::set_text(&mut self.st, text),
-                        None => pages::script::note(&mut self.st, "Copy your script first"),
+                        None => pages::script::note(&mut self.st, "Primero copia tu guion"),
                     }
                 }
                 Command::SaveSettings => {
@@ -5068,7 +5068,7 @@ impl App {
                         if accept {
                             pd.transfer = Some(PhoneTransfer { id, from: a.from, file: 0, files: a.files.len(), done: 0, total: a.total });
                         } else {
-                            pd.outcome = Some((format!("Declined {} from {}", files_label(a.files.len()), a.from), false, until));
+                            pd.outcome = Some((format!("Rechazado {} de {}", files_label(a.files.len()), a.from), false, until));
                         }
                     }
                 }
@@ -5189,14 +5189,14 @@ impl App {
                 self.st.save();
                 pinfo!("phone drop: {} from {from}", files_label(n));
                 if !self.expanded {
-                    self.st.notify(Icon::Phone, palette::GREEN, title, "Open the Shelf to see them", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
+                    self.st.notify(Icon::Phone, palette::GREEN, title, "Abre Archivos para verlos", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
                 }
                 self.st.chime();
                 self.maybe_schedule_collapse();
             }
             PhoneEvent::Failed { from, reason, detail, .. } => {
                 pd.transfer = None;
-                pd.outcome = Some((format!("Nothing kept from {from}. {reason}."), false, until));
+                pd.outcome = Some((format!("No se guardó nada de {from}. {reason}."), false, until));
                 pwarn!("phone drop: transfer from {from} failed: {reason} {detail}");
                 self.maybe_schedule_collapse();
             }
@@ -5255,7 +5255,7 @@ impl App {
                     pinfo!("pair drop: removed a paired phone");
                     if let Some(pd) = self.st.phone.as_mut() {
                         pd.outcome = Some((format!("{} can't send to this PC any more", p.name), false, now + pages::shelf::PHONE_OUTCOME_S));
-                        pd.outcome_line = Some("Pair it again any time from Pair a phone.".into());
+                        pd.outcome_line = Some("Vincúlalo otra vez cuando quieras desde Vincular un celular.".into());
                     }
                 }
             }
@@ -5289,11 +5289,11 @@ impl App {
                 if let Some(pd) = self.st.phone.as_mut() {
                     pd.view = PhoneView::Lan;
                     pd.outcome = Some((format!("{name} is paired"), true, until));
-                    pd.outcome_line = Some("It can now send from any network, even with this panel closed.".into());
+                    pd.outcome_line = Some("Ya puede enviar desde cualquier red, aun con este panel cerrado.".into());
                 }
                 if !self.hovering {
                     // The island closes now that nothing waits: say it on the pill.
-                    self.st.notify(Icon::Phone, palette::GREEN, format!("{name} is paired"), "It can send from any network now", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
+                    self.st.notify(Icon::Phone, palette::GREEN, format!("{name} is paired"), "Ya puede enviar desde cualquier red", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
                 }
                 self.st.chime();
                 self.maybe_schedule_collapse();
@@ -5302,7 +5302,7 @@ impl App {
                 PeerEvent::Hello { .. } => pinfo!("pair drop: a paired phone connected"),
                 PeerEvent::Progress { files, done: 0, .. } => {
                     if !self.expanded {
-                        self.st.notify(Icon::Phone, palette::GREEN, format!("{phone} is sending {}", files_label(files)), "They go straight onto the Shelf", 4.0, None);
+                        self.st.notify(Icon::Phone, palette::GREEN, format!("{phone} is sending {}", files_label(files)), "Van directo a Archivos", 4.0, None);
                     }
                 }
                 PeerEvent::Progress { .. } => {}
@@ -5321,7 +5321,7 @@ impl App {
                         pd.outcome_line = None;
                     }
                     if !self.expanded {
-                        self.st.notify(Icon::Phone, palette::GREEN, title, "Open the Shelf to see them", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
+                        self.st.notify(Icon::Phone, palette::GREEN, title, "Abre Archivos para verlos", 6.0, Some(NoticeAction::OpenPage(PageKind::Shelf)));
                     }
                     self.st.chime();
                     self.maybe_schedule_collapse();
@@ -5329,9 +5329,9 @@ impl App {
                 PeerEvent::Failed { reason, detail } => {
                     pwarn!("pair drop: a send from a paired phone failed: {reason} {detail}");
                     if !self.expanded {
-                        self.st.notify(Icon::Phone, palette::TEXT, format!("Nothing kept from {phone}"), format!("{reason}."), 6.0, None);
+                        self.st.notify(Icon::Phone, palette::TEXT, format!("No se guardó nada de {phone}"), format!("{reason}."), 6.0, None);
                     } else if let Some(pd) = self.st.phone.as_mut() {
-                        pd.outcome = Some((format!("Nothing kept from {phone}. {reason}."), false, until));
+                        pd.outcome = Some((format!("No se guardó nada de {phone}. {reason}."), false, until));
                         pd.outcome_line = None;
                     }
                 }

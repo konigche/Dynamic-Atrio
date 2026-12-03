@@ -62,19 +62,19 @@ pub fn height(st: &AppState) -> f32 {
 /// is the one to press (the accent's colour).
 type Button = (&'static str, NotifyCmd, bool);
 
-const SETTINGS: Button = ("Windows settings", NotifyCmd::OpenWindowsSettings, false);
+const SETTINGS: Button = ("Ajustes de Windows", NotifyCmd::OpenWindowsSettings, false);
 
 /// What the line under the title says, and the buttons beside it (right to left).
 fn access_look(access: NotifyAccess) -> (&'static str, Vec<Button>) {
     match access {
-        NotifyAccess::Unknown => ("Checking with Windows\u{2026}", vec![]),
-        NotifyAccess::NoPackage => ("Windows lets only the Microsoft Store copy read notifications.", vec![]),
-        NotifyAccess::Ask => ("Windows asks you once before the island can read notifications.", vec![("Allow", NotifyCmd::Ask, true)]),
-        NotifyAccess::Asking => ("Answer Windows' question to go on.", vec![]),
-        NotifyAccess::Unanswered => ("Windows got no answer. Ask again, or turn it on in Windows' settings.", vec![("Ask again", NotifyCmd::Ask, true), SETTINGS]),
-        NotifyAccess::Denied => ("Turned off for Oyenza Studio in Windows' settings.", vec![SETTINGS]),
-        NotifyAccess::Allowed => ("On. New ones from the apps you pick show on the island.", vec![]),
-        NotifyAccess::Failed => ("Windows didn't let the island listen. Switch it off and on in Settings.", vec![]),
+        NotifyAccess::Unknown => ("Consultando con Windows\u{2026}", vec![]),
+        NotifyAccess::NoPackage => ("Windows solo deja leer avisos a la versión instalada como paquete (MSIX).", vec![]),
+        NotifyAccess::Ask => ("Windows te pregunta una vez antes de que la isla pueda leer avisos.", vec![("Permitir", NotifyCmd::Ask, true)]),
+        NotifyAccess::Asking => ("Responde la pregunta de Windows para seguir.", vec![]),
+        NotifyAccess::Unanswered => ("Windows no recibió respuesta. Pregunta otra vez o actívalo en los ajustes de Windows.", vec![("Preguntar otra vez", NotifyCmd::Ask, true), SETTINGS]),
+        NotifyAccess::Denied => ("Desactivado para Dynamic Atrio en los ajustes de Windows.", vec![SETTINGS]),
+        NotifyAccess::Allowed => ("Activado. Los nuevos de las apps que elijas aparecen en la isla.", vec![]),
+        NotifyAccess::Failed => ("Windows no dejó que la isla escuche. Apágalo y préndelo en Ajustes.", vec![]),
     }
 }
 
@@ -102,7 +102,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let right = if right < head.right() { right - 16.0 + PILL_GAP } else { right };
     let x = head.x + TEXT_X;
     let w = (right - x).max(0.0);
-    ui.c.text("Notifications", Rect::new(x, cy - 19.0, w, 20.0), &TextStyle::headline());
+    ui.c.text("Avisos", Rect::new(x, cy - 19.0, w, 20.0), &TextStyle::headline());
     let line_color = if st.notify_access == NotifyAccess::Failed { palette::ORANGE } else { palette::TEXT_DIM };
     ui.c.text(line, Rect::new(x, cy + 1.0, w, 17.0), &TextStyle::footnote().color(line_color));
 
@@ -112,14 +112,14 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let cols = [area.x, area.x + col_w + COL_GAP];
     let label_st = TextStyle::caption().weight(Weight::Semibold).color(palette::TEXT_FAINT);
     ui.c.text("APPS", Rect::new(cols[0], area.y + LABELS_Y, col_w, 14.0), &label_st);
-    ui.c.text("THE ISLAND SHOWS", Rect::new(cols[1], area.y + LABELS_Y, col_w, 14.0), &label_st);
+    ui.c.text("LA ISLA MUESTRA", Rect::new(cols[1], area.y + LABELS_Y, col_w, 14.0), &label_st);
 
     // The apps, in the order they first sent one.
     let row = |i: usize, col: usize| Rect::new(cols[col], area.y + ROWS_Y + i as f32 * ROW_H, col_w, ROW_H);
     let apps: Vec<(String, String, bool)> =
         st.settings.notifications.apps.iter().take(MAX_ROWS).map(|a| (a.id.clone(), a.name.clone(), a.on)).collect();
     if apps.is_empty() {
-        let note = "Apps show up here after their first notification. WhatsApp, Telegram and Phone Link start on.";
+        let note = "Las apps aparecen aquí tras su primer aviso. WhatsApp, Telegram y Vincular al teléfono empiezan activadas.";
         let r = Rect::new(cols[0], area.y + ROWS_Y + 4.0, col_w, MIN_ROWS as f32 * ROW_H - 4.0);
         ui.c.text(note, r, &TextStyle::footnote().color(palette::TEXT_DIM).wrap().top());
     }
@@ -133,11 +133,11 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     // What a notice shows at once.
     let n = &st.settings.notifications;
     let (who, text) = (n.who, n.text);
-    if switch_row(ui, wid("notify.who"), row(0, 1), "Who it's from", Some(who), accent) {
+    if switch_row(ui, wid("notify.who"), row(0, 1), "De quién es", Some(who), accent) {
         st.settings.notifications.who = !who;
         st.cmd(Command::SaveSettings);
     }
-    if switch_row(ui, wid("notify.text"), row(1, 1), "Message text", Some(text), accent) {
+    if switch_row(ui, wid("notify.text"), row(1, 1), "Texto del mensaje", Some(text), accent) {
         st.settings.notifications.text = !text;
         st.cmd(Command::SaveSettings);
     }

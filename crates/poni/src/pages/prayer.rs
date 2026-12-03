@@ -379,7 +379,7 @@ fn place_line(st: &AppState) -> String {
 
 fn picker(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let accent = st.accent;
-    let done_w = ui.pill_width("Done", false, true);
+    let done_w = ui.pill_width("Listo", false, true);
     let done = Rect::new(area.right() - done_w, area.y + (SEARCH_H - PILL_SMALL) / 2.0, done_w, PILL_SMALL);
     let loc_label = "Use my location";
     let loc_w = ui.pill_width(loc_label, true, true);
@@ -427,7 +427,7 @@ fn picker(ui: &mut Ui, st: &mut AppState, area: Rect) {
         close(st);
         return;
     }
-    if ui.pill(wid("prayer.done"), done, "Done", None, PillStyle::Utility).clicked || resp.cancelled {
+    if ui.pill(wid("prayer.done"), done, "Listo", None, PillStyle::Utility).clicked || resp.cancelled {
         close(st);
         return;
     }

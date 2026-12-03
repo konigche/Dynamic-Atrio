@@ -87,7 +87,7 @@ const KEY_MAX: usize = 256;
 const STALE_S: f64 = 1.0;
 /// Oyenza's colour, as on the Oyenza page.
 const OYENZA: Color = palette::ORANGE;
-const CHECKING: &str = "Checking…";
+const CHECKING: &str = "Revisando…";
 
 pub fn height(_st: &AppState) -> f32 {
     HEIGHT
@@ -208,7 +208,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
 /// Services (Done while the list shows) on the right.
 fn top(ui: &mut Ui, st: &mut AppState, r: Rect) {
     let services = st.ui.usage.services;
-    let (label, icon, style) = if services { ("Done", None, PillStyle::Neutral) } else { ("Services", Some(Icon::Sliders), PillStyle::Utility) };
+    let (label, icon, style) = if services { ("Listo", None, PillStyle::Neutral) } else { ("Servicios", Some(Icon::Sliders), PillStyle::Utility) };
     let pw = ui.pill_width(label, icon.is_some(), true);
     let pill = Rect::new(r.right() - pw, r.center().y - PILL_SMALL / 2.0, pw, PILL_SMALL);
     if ui.pill(wid("usage.services"), pill, label, icon, style).clicked {
@@ -224,7 +224,7 @@ fn top(ui: &mut Ui, st: &mut AppState, r: Rect) {
     }
 
     // Label then switch, as Settings' rows; the whole of it toggles.
-    let words = "Tell me before I run out";
+    let words = "Avísame antes de que se acabe";
     let lw = ui.c.measure(words, &TextStyle::body(), 400.0).0.ceil();
     let row = Rect::new(r.x, r.y, (lw + 10.0 + SWITCH_W).min((refresh.x - 16.0 - r.x).max(0.0)), r.h);
     if super::settings::switch_row(ui, wid("usage.notices"), row, words, Some(st.settings.usage.notices), st.accent) {
@@ -391,11 +391,11 @@ fn parts(st: &AppState, id: ProviderId) -> Vec<Part> {
         out.push(Part::Days(snap.days.clone()));
     }
     if out.is_empty() {
-        out.push(Part::Quiet("No limits to show for this plan".into()));
+        out.push(Part::Quiet("Este plan no tiene límites que mostrar".into()));
     }
     let age = (now - snap.as_of).max(0);
     let note = match snap.source {
-        Source::Local => Some(format!("From {}'s log, {}", id.name(), ago(age))),
+        Source::Local => Some(format!("Del registro de {}, {}", id.name(), ago(age))),
         Source::Online if age > OLD_S || trouble.is_some() => Some(format!("Updated {}", ago(age))),
         Source::Online => None,
     };
@@ -427,7 +427,7 @@ fn words(id: ProviderId, t: &Trouble) -> Words {
     let name = id.name();
     let key = usage::provider(id).takes_key().is_some();
     let w = |title: String, line: String, short: String, act: Option<Act>| Words { title, line, short, act };
-    let again = || Act::new("Try again", Does::Refresh);
+    let again = || Act::new("Reintentar", Does::Refresh);
     if id == ProviderId::Oyenza {
         match t {
             Trouble::NeedsKey | Trouble::NotFound => {
@@ -446,26 +446,26 @@ fn words(id: ProviderId, t: &Trouble) -> Words {
     }
     // Claude Code signs in from here: its own `claude auth login`, or the
     // Claude app, which signs it in too (`UsageCmd::SignIn`).
-    let sign_in = (id == ProviderId::Claude).then(|| Act { label: "Sign in".into(), does: Does::SignIn });
+    let sign_in = (id == ProviderId::Claude).then(|| Act { label: "Iniciar sesión".into(), does: Does::SignIn });
     let where_ = if id == ProviderId::Claude { format!("{name} or the Claude app") } else { name.to_string() };
     match t {
-        Trouble::NotFound => w("Not on this computer".into(), format!("Sign in to {name} here and its plan shows up"), "Not on this computer".into(), None),
-        Trouble::SignedOut => w("Not signed in".into(), format!("Sign in to {where_} on this computer"), format!("Signed out of {name}"), sign_in),
-        Trouble::Expired => w("Sign-in expired".into(), format!("Open {where_} once to refresh"), format!("Open {name} once to refresh"), sign_in),
-        Trouble::NeedsKey => w("Needs a key".into(), format!("Add your {name} key to see your plan"), "Needs a key".into(), Act::new("Add key", Does::Key)),
-        Trouble::Refused if key => w("Key not accepted".into(), format!("{name} refused the key. Check it, or make a new one"), "Key not accepted".into(), Act::new("Change key", Does::Key)),
-        Trouble::Refused => w("Sign-in not accepted".into(), format!("Sign in to {where_} again on this computer"), format!("Sign in to {name} again"), sign_in),
+        Trouble::NotFound => w("No está en esta computadora".into(), format!("Inicia sesión en {name} aquí y aparece su plan"), "No está en esta computadora".into(), None),
+        Trouble::SignedOut => w("Sin sesión".into(), format!("Inicia sesión en {where_} en esta computadora"), format!("Sesión cerrada en {name}"), sign_in),
+        Trouble::Expired => w("Sesión vencida".into(), format!("Abre {where_} una vez para refrescar"), format!("Abre {name} una vez para refrescar"), sign_in),
+        Trouble::NeedsKey => w("Necesita clave".into(), format!("Agrega tu clave de {name} para ver tu plan"), "Necesita clave".into(), Act::new("Agregar clave", Does::Key)),
+        Trouble::Refused if key => w("Clave no aceptada".into(), format!("{name} refused the key. Check it, or make a new one"), "Clave no aceptada".into(), Act::new("Cambiar clave", Does::Key)),
+        Trouble::Refused => w("Sesión no aceptada".into(), format!("Vuelve a iniciar sesión en {where_} en esta computadora"), format!("Vuelve a iniciar sesión en {name}"), sign_in),
         Trouble::Disabled => {
             let page = usage_page(id);
-            let act = Act::new(format!("Open {}", host(page)), Does::Url(page.into()));
-            w("Account switched off".into(), format!("{name} switched this account off"), "Account switched off".into(), act)
+            let act = Act::new(format!("Abrir {}", host(page)), Does::Url(page.into()));
+            w("Cuenta desactivada".into(), format!("{name} switched this account off"), "Cuenta desactivada".into(), act)
         }
         Trouble::Busy { retry_after_s } => {
             let when = soon(*retry_after_s);
-            w("Asked too often".into(), format!("Trying again {when}"), format!("Asked too often, trying again {when}"), None)
+            w("Demasiadas consultas".into(), format!("Reintento {when}"), format!("Demasiadas consultas, reintento {when}"), None)
         }
-        Trouble::Offline => w(format!("Can't reach {name}"), "The numbers come back once you're online".into(), "Offline".into(), again()),
-        Trouble::Unreadable(_) => w("Couldn't read the numbers".into(), format!("{name} answered in a way this version doesn't know"), "Couldn't read the latest numbers".into(), again()),
+        Trouble::Offline => w(format!("No se puede llegar a {name}"), "Los números vuelven cuando tengas conexión".into(), "Sin conexión".into(), again()),
+        Trouble::Unreadable(_) => w("No se pudieron leer los números".into(), format!("{name} answered in a way this version doesn't know"), "No se pudieron leer los últimos números".into(), again()),
         Trouble::Denied => w("Keychain said no".into(), "Choose Allow when macOS asks about “security”".into(), "Keychain said no".into(), again()),
         // Never said (it only means "not asked online yet"): kept for completeness.
         Trouble::NeedsOnline => w(CHECKING.into(), String::new(), CHECKING.into(), None),
@@ -669,7 +669,7 @@ fn draw_part(ui: &mut Ui, st: &AppState, p: &Part, r: Rect, view: Rect, n: u64) 
             None
         }
         Part::Tokens(t) => {
-            ui.c.text("Tokens today", Rect::new(r.x, r.y, r.w, 15.0), &TextStyle::footnote().color(palette::TEXT_DIM));
+            ui.c.text("Tokens hoy", Rect::new(r.x, r.y, r.w, 15.0), &TextStyle::footnote().color(palette::TEXT_DIM));
             ui.c.text(&tokens(*t), Rect::new(r.x, r.y, r.w, 15.0), &TextStyle::footnote().weight(Weight::Semibold).tabular().right());
             None
         }
@@ -805,10 +805,10 @@ fn connect_code(ui: &mut Ui, st: &AppState, r: Rect, view: Rect, code: &str, url
     ui.c.fill_rrect(code_r, 10.0, Color::white(0.07));
     ui.c.text(code, code_r, &TextStyle::display().tabular().center());
     let y = code_r.bottom() + 8.0;
-    let cancel_w = ui.pill_width("Cancel", false, true);
-    let mut open_label = format!("Open {}", host(url));
+    let cancel_w = ui.pill_width("Cancelar", false, true);
+    let mut open_label = format!("Abrir {}", host(url));
     if ui.pill_width(&open_label, true, true) + PILL_GAP + cancel_w > r.w {
-        open_label = "Open".into();
+        open_label = "Abrir".into();
     }
     let open_w = ui.pill_width(&open_label, true, true);
     let open = Rect::new(r.x, y, open_w, PILL_SMALL);
@@ -817,10 +817,10 @@ fn connect_code(ui: &mut Ui, st: &AppState, r: Rect, view: Rect, code: &str, url
         out = Some(Does::Url(url.to_string()));
     }
     let cancel = Rect::new(open.right() + PILL_GAP, y, cancel_w, PILL_SMALL);
-    if pill_in(ui, view, wid("usage.code-cancel"), cancel, "Cancel", None, PillStyle::Utility) {
+    if pill_in(ui, view, wid("usage.code-cancel"), cancel, "Cancelar", None, PillStyle::Utility) {
         out = Some(Does::CancelConnect);
     }
-    let until = format!("Works until {}", clock_at(st, expires_at));
+    let until = format!("Funciona hasta {}", clock_at(st, expires_at));
     let x = cancel.right() + 10.0;
     let dim = TextStyle::footnote().color(palette::TEXT_DIM).right();
     if ui.c.measure(&until, &dim, 400.0).0 <= r.right() - x {
@@ -835,7 +835,7 @@ fn connect_code(ui: &mut Ui, st: &AppState, r: Rect, view: Rect, code: &str, url
 fn empty(ui: &mut Ui, st: &mut AppState, r: Rect) {
     const BADGE: f32 = 52.0;
     let looking = st.usage.readings.is_empty();
-    let title = if looking { "Looking for your AI tools…" } else { "No AI plans found on this computer" };
+    let title = if looking { "Buscando tus herramientas de IA…" } else { "No se encontraron planes de IA en esta computadora" };
     // Looked for here: every service with something to read on the computer
     // (OpenCode Go and Kimi Code too, though they also take a key); a key:
     // every service that takes one. The worker's own rule decides which is which.
@@ -843,9 +843,9 @@ fn empty(ui: &mut Ui, st: &mut AppState, r: Rect) {
     let ids = ProviderId::ALL.into_iter().filter(|id| *id != ProviderId::Oyenza);
     let found: Vec<ProviderId> = ids.clone().filter(|id| !usage::pace::typed_key_only(&usage::provider(*id).wants(&dirs), false)).collect();
     let keyed: Vec<ProviderId> = ids.filter(|id| usage::provider(*id).takes_key().is_some()).collect();
-    let mut body = format!("Studio looks for {} on this computer.", names(&found, "and"));
+    let mut body = format!("La isla busca {} en esta computadora.", names(&found, "and"));
     if !keyed.is_empty() {
-        body.push_str(&format!(" Add a key for {}.", names(&keyed, "or")));
+        body.push_str(&format!(" Agrega una clave para {}.", names(&keyed, "or")));
     }
     let x = r.x + BADGE + 18.0;
     let w = (r.w - BADGE - 18.0).clamp(0.0, 440.0);
@@ -865,9 +865,9 @@ fn empty(ui: &mut Ui, st: &mut AppState, r: Rect) {
         return;
     }
     y += bh + 12.0;
-    let add_w = ui.pill_width("Add a key", true, true);
+    let add_w = ui.pill_width("Agregar una clave", true, true);
     let add = Rect::new(x, y, add_w, PILL_SMALL);
-    if ui.pill(wid("usage.empty-add"), add, "Add a key", Some(Icon::Plus), PillStyle::Primary(st.accent)).clicked {
+    if ui.pill(wid("usage.empty-add"), add, "Agregar una clave", Some(Icon::Plus), PillStyle::Primary(st.accent)).clicked {
         let first = keyed.first().copied();
         st.ui.usage.switch(true);
         if let Some(id) = first {
@@ -896,7 +896,7 @@ fn names(ids: &[ProviderId], last_word: &str) -> String {
 /// Every service, in order: shown or hidden, its key (typed into a masked
 /// field that opens under its row), and Oyenza Inference's connection.
 fn list(ui: &mut Ui, st: &mut AppState, view: Rect, dt: f32, moving: &mut bool) {
-    let intro = "Each sign-in is read on this computer and goes only to its own service. Oyenza never sees your other plans.";
+    let intro = "Cada sesión se lee en esta computadora y solo va a su propio servicio.";
     let intro_st = TextStyle::caption().color(palette::TEXT_DIM).wrap().top();
     let intro_h = ui.c.measure(intro, &intro_st, view.w).1.ceil();
     let editing = st.ui.usage.editing.filter(|id| usage::provider(*id).takes_key().is_some());
@@ -981,7 +981,7 @@ fn row(ui: &mut Ui, st: &mut AppState, id: ProviderId, r: Rect, view: Rect) -> O
             let code_st = TextStyle::headline().weight(Weight::Semibold).tabular();
             let cw = ui.c.measure(code, &code_st, status_r.w).0.ceil().min(status_r.w);
             ui.c.text(code, Rect::new(status_r.x, r.y, cw + 1.0, r.h), &code_st);
-            let until = format!("until {}", clock_at(st, *expires_at));
+            let until = format!("hasta {}", clock_at(st, *expires_at));
             let ux = status_r.x + cw + 8.0;
             ui.c.text(&until, Rect::new(ux, r.y, (status_r.right() - ux).max(0.0), r.h), &TextStyle::footnote().color(palette::TEXT_DIM));
         }
@@ -1000,8 +1000,8 @@ fn row_buttons(st: &AppState, id: ProviderId) -> Vec<(String, Option<Icon>, Pill
     let b = |label: &str, icon: Option<Icon>, style: PillStyle, does: Does| (label.to_string(), icon, style, does);
     if id == ProviderId::Oyenza {
         return match &st.usage.inference {
-            InferenceLink::Starting => vec![b("Cancel", None, PillStyle::Utility, Does::CancelConnect)],
-            InferenceLink::Code { url, .. } => vec![b("Open", Some(Icon::Open), PillStyle::Primary(OYENZA), Does::Url(url.clone())), b("Cancel", None, PillStyle::Utility, Does::CancelConnect)],
+            InferenceLink::Starting => vec![b("Cancelar", None, PillStyle::Utility, Does::CancelConnect)],
+            InferenceLink::Code { url, .. } => vec![b("Abrir", Some(Icon::Open), PillStyle::Primary(OYENZA), Does::Url(url.clone())), b("Cancelar", None, PillStyle::Utility, Does::CancelConnect)],
             InferenceLink::Failed(_) => vec![b(oyenza::CONNECT_AGAIN, None, PillStyle::Primary(OYENZA), Does::Connect)],
             _ if connected(st) => vec![b(oyenza::DISCONNECT, None, PillStyle::Utility, Does::Disconnect)],
             _ => vec![b(oyenza::CONNECT, None, PillStyle::Primary(OYENZA), Does::Connect)],
@@ -1010,13 +1010,13 @@ fn row_buttons(st: &AppState, id: ProviderId) -> Vec<(String, Option<Icon>, Pill
     let Some(ask) = usage::provider(id).takes_key() else { return Vec::new() };
     let found = st.usage.readings.get(&id).is_some_and(|r| numbers(id, r).is_some());
     if st.ui.usage.editing == Some(id) {
-        vec![b("Cancel", None, PillStyle::Utility, Does::Key)]
+        vec![b("Cancelar", None, PillStyle::Utility, Does::Key)]
     } else if st.usage.keys.contains(ask.secret) {
-        vec![b("Change key", None, PillStyle::Utility, Does::Key)]
+        vec![b("Cambiar clave", None, PillStyle::Utility, Does::Key)]
     } else if found {
         Vec::new()
     } else {
-        vec![b("Add key", Some(Icon::Plus), PillStyle::Utility, Does::Key)]
+        vec![b("Agregar clave", Some(Icon::Plus), PillStyle::Utility, Does::Key)]
     }
 }
 
@@ -1031,7 +1031,7 @@ fn status(st: &AppState, id: ProviderId) -> (String, Color) {
             InferenceLink::On { account } => (oyenza::connected_text(account), dim),
             InferenceLink::Off => match st.usage.readings.get(&id).and_then(|r| r.trouble.clone()) {
                 Some(t @ (Trouble::Refused | Trouble::Disabled)) => (words(id, &t).short, warn),
-                _ if connected(st) => ("Connected".into(), dim),
+                _ if connected(st) => ("Conectado".into(), dim),
                 _ => ("Not connected".into(), dim),
             },
         };
@@ -1041,16 +1041,16 @@ fn status(st: &AppState, id: ProviderId) -> (String, Color) {
         Some(r) => match (numbers(id, r), r.trouble.as_ref().filter(|t| **t != Trouble::NeedsOnline)) {
             (Some(s), None) => {
                 let found = [s.plan.as_deref(), s.account.as_deref()].into_iter().flatten().filter(|t| !t.trim().is_empty()).collect::<Vec<_>>().join(" · ");
-                (if found.is_empty() { "Found".into() } else { found }, dim)
+                (if found.is_empty() { "Encontrado".into() } else { found }, dim)
             }
-            (_, Some(Trouble::NeedsKey)) if !kept => ("No key yet".into(), dim),
-            (_, Some(Trouble::NotFound)) => ("Not on this computer".into(), dim),
+            (_, Some(Trouble::NeedsKey)) if !kept => ("Sin clave aún".into(), dim),
+            (_, Some(Trouble::NotFound)) => ("No está en esta computadora".into(), dim),
             (_, Some(t)) => (words(id, t).short, warn),
             (None, None) => (CHECKING.into(), dim),
         },
-        None if kept => ("Key added".into(), dim),
-        None if usage::provider(id).takes_key().is_some() => ("No key yet".into(), dim),
-        None => (if st.usage.refreshing { CHECKING } else { "Not checked yet" }.into(), dim),
+        None if kept => ("Clave agregada".into(), dim),
+        None if usage::provider(id).takes_key().is_some() => ("Sin clave aún".into(), dim),
+        None => (if st.usage.refreshing { CHECKING } else { "Sin revisar aún" }.into(), dim),
     }
 }
 
@@ -1059,8 +1059,8 @@ fn status(st: &AppState, id: ProviderId) -> (String, Color) {
 fn key_editor(ui: &mut Ui, st: &mut AppState, id: ProviderId, ask: KeyAsk, r: Rect, view: Rect) {
     let x = r.x + NAME_X;
     let kept = st.usage.keys.contains(ask.secret);
-    let save_w = ui.pill_width("Save", false, true);
-    let remove_w = if kept { ui.pill_width("Remove", false, true) + PILL_GAP } else { 0.0 };
+    let save_w = ui.pill_width("Guardar", false, true);
+    let remove_w = if kept { ui.pill_width("Quitar", false, true) + PILL_GAP } else { 0.0 };
     let field = Rect::new(x, r.y + 2.0, (r.right() - x - save_w - PILL_GAP - remove_w).max(60.0), FIELD_H);
     let fid = wid("usage.key-field");
     let accent = st.accent;
@@ -1076,13 +1076,13 @@ fn key_editor(ui: &mut Ui, st: &mut AppState, id: ProviderId, ask: KeyAsk, r: Re
     let py = field.center().y - PILL_SMALL / 2.0;
     let save = Rect::new(field.right() + PILL_GAP, py, save_w, PILL_SMALL);
     let style = if empty { PillStyle::Utility } else { PillStyle::Primary(accent) };
-    let mut saved = pill_in(ui, view, wid("usage.key-save"), save, "Save", None, style) && !empty;
+    let mut saved = pill_in(ui, view, wid("usage.key-save"), save, "Guardar", None, style) && !empty;
     saved |= submitted && !empty;
     let remove = Rect::new(save.right() + PILL_GAP, py, remove_w - PILL_GAP, PILL_SMALL);
-    let removed = kept && pill_in(ui, view, wid("usage.key-remove"), remove, "Remove", None, PillStyle::Utility);
+    let removed = kept && pill_in(ui, view, wid("usage.key-remove"), remove, "Quitar", None, PillStyle::Utility);
 
     // Where to make one: the service's own page.
-    let make = format!("Make one at {}", host(ask.url));
+    let make = format!("Crea una en {}", host(ask.url));
     let lr = Rect::new(x, field.bottom() + 6.0, r.right() - x, 16.0);
     if link(ui, wid("usage.key-link"), lr, view, &make, accent, false).0 {
         st.cmd(Command::OpenUrl(ask.url.to_string()));
@@ -1367,12 +1367,12 @@ fn resets_words(st: &AppState, at: i64) -> (String, Option<String>) {
     let days = t.div_euclid(86_400) - (st.unix + off).div_euclid(86_400);
     let clock = fmt_clock(&local, st.settings.use_24h);
     match days {
-        d if d <= 0 => (format!("resets {clock}"), None),
+        d if d <= 0 => (format!("se reinicia a las {clock}"), None),
         1..=6 => {
             let wd = WEEKDAY_SHORT[local.weekday() as usize % 7];
-            (format!("resets {wd} {clock}"), Some(format!("resets {wd}")))
+            (format!("se reinicia el {wd} a las {clock}"), Some(format!("se reinicia el {wd}")))
         }
-        _ => (format!("resets {}", fmt_date_short(&local)), Some(format!("resets {} {}", local.day, MONTH_SHORT[(local.month.clamp(1, 12) - 1) as usize]))),
+        _ => (format!("se reinicia {}", fmt_date_short(&local)), Some(format!("se reinicia {} {}", local.day, MONTH_SHORT[(local.month.clamp(1, 12) - 1) as usize]))),
     }
 }
 
@@ -1380,15 +1380,15 @@ fn resets_words(st: &AppState, at: i64) -> (String, Option<String>) {
 fn in_words(secs: i64) -> String {
     let m = (secs.max(0) + 59) / 60;
     match m {
-        0 | 1 => "in a minute".into(),
-        2..=59 => format!("in {m} min"),
+        0 | 1 => "en un minuto".into(),
+        2..=59 => format!("en {m} min"),
         60..=1439 => match (m / 60, m % 60) {
-            (h, 0) => format!("in {h} h"),
-            (h, mm) => format!("in {h} h {mm} min"),
+            (h, 0) => format!("en {h} h"),
+            (h, mm) => format!("en {h} h {mm} min"),
         },
         _ => match (m + 720) / 1440 {
-            1 => "in 1 day".into(),
-            d => format!("in {d} days"),
+            1 => "en 1 día".into(),
+            d => format!("en {d} días"),
         },
     }
 }
@@ -1397,7 +1397,7 @@ fn in_words(secs: i64) -> String {
 fn ago(secs: i64) -> String {
     let m = secs.max(0) / 60;
     match m {
-        0 => "just now".into(),
+        0 => "hace un momento".into(),
         1..=59 => format!("{m} min ago"),
         60..=1439 => format!("{} h ago", m / 60),
         1440..=2879 => "yesterday".into(),
@@ -1408,10 +1408,10 @@ fn ago(secs: i64) -> String {
 /// "in 5 min", or "in a few minutes" without a Retry-After.
 fn soon(retry_after_s: Option<u64>) -> String {
     match retry_after_s {
-        Some(s) if s <= 90 => "in a minute".into(),
-        Some(s) if s < 3600 => format!("in {} min", s.div_ceil(60)),
+        Some(s) if s <= 90 => "en un minuto".into(),
+        Some(s) if s < 3600 => format!("en {} min", s.div_ceil(60)),
         Some(_) => "later".into(),
-        None => "in a few minutes".into(),
+        None => "en unos minutos".into(),
     }
 }
 
@@ -1502,8 +1502,8 @@ pub fn picture(st: &mut AppState, shows: Picture, now: f64) {
         let sum = |d: &[f64]| d.iter().sum::<f64>();
         s.spend = vec![
             Spend { label: "Today".into(), money: Money::usd(usd[13]), cap: None },
-            Spend { label: "7 days".into(), money: Money::usd(sum(&usd[7..])), cap: None },
-            Spend { label: "30 days".into(), money: Money::usd(sum(&usd) + 6.3), cap: None },
+            Spend { label: "7 días".into(), money: Money::usd(sum(&usd[7..])), cap: None },
+            Spend { label: "30 días".into(), money: Money::usd(sum(&usd) + 6.3), cap: None },
         ];
         s.days = usd
             .iter()
@@ -1549,7 +1549,7 @@ pub fn picture(st: &mut AppState, shows: Picture, now: f64) {
             old.as_of = unix - 2 * H - 5 * 60;
             old.source = Source::Local;
             let out = snap(Claude, "Pro", vec![five(1.0, t + 50 * 60), week("Weekly", 0.71, t + 2 * DAY + 9 * H)]);
-            let copilot = snap(Copilot, "Pro", vec![Window::new(Monthly, "Premium requests", 0.4).resets(Some(t + 12 * DAY)).counted(120, 300)]);
+            let copilot = snap(Copilot, "Pro", vec![Window::new(Monthly, "Solicitudes premium", 0.4).resets(Some(t + 12 * DAY)).counted(120, 300)]);
             readings(st, vec![(Codex, Ok(old)), (Claude, Ok(out)), (Gemini, Err(Trouble::Offline)), (Copilot, Ok(copilot)), (OpenRouter, Err(Trouble::Refused))]);
             if let Some(r) = st.usage.readings.get_mut(&Codex) {
                 r.trouble = Some(Trouble::Expired);
@@ -1657,24 +1657,24 @@ mod tests {
         read(&mut st, ProviderId::Codex, Some(s), Some(Trouble::Offline));
         let p = parts(&st, ProviderId::Codex);
         assert!(p.contains(&Part::Note("Updated 3 days ago".into())), "{p:?}");
-        assert!(matches!(p.last(), Some(Part::Warn(w, Some(Act { does: Does::Refresh, .. }))) if w == "Offline"), "{p:?}");
+        assert!(matches!(p.last(), Some(Part::Warn(w, Some(Act { does: Does::Refresh, .. }))) if w == "Sin conexión"), "{p:?}");
     }
 
     #[test]
     fn claude_code_signed_out_has_a_sign_in_button() {
         let mut st = state();
-        let sign_in = Some(Act { label: "Sign in".into(), does: Does::SignIn });
+        let sign_in = Some(Act { label: "Iniciar sesión".into(), does: Does::SignIn });
         for (t, title, line) in [
-            (Trouble::SignedOut, "Not signed in", "Sign in to Claude Code or the Claude app on this computer"),
-            (Trouble::Expired, "Sign-in expired", "Open Claude Code or the Claude app once to refresh"),
-            (Trouble::Refused, "Sign-in not accepted", "Sign in to Claude Code or the Claude app again on this computer"),
+            (Trouble::SignedOut, "Sin sesión", "Sign in to Claude Code or the Claude app on this computer"),
+            (Trouble::Expired, "Sesión vencida", "Open Claude Code or the Claude app once to refresh"),
+            (Trouble::Refused, "Sesión no aceptada", "Sign in to Claude Code or the Claude app again on this computer"),
         ] {
             read(&mut st, ProviderId::Claude, None, Some(t));
             assert_eq!(parts(&st, ProviderId::Claude), [Part::Trouble { title: title.into(), line: line.into(), act: sign_in.clone() }]);
         }
         // Others keep their words, with no button (Kimi Code signs in in its own app).
         read(&mut st, ProviderId::Kimi, None, Some(Trouble::SignedOut));
-        assert_eq!(parts(&st, ProviderId::Kimi), [Part::Trouble { title: "Not signed in".into(), line: "Sign in to Kimi Code on this computer".into(), act: None }]);
+        assert_eq!(parts(&st, ProviderId::Kimi), [Part::Trouble { title: "Sin sesión".into(), line: "Sign in to Kimi Code on this computer".into(), act: None }]);
     }
 
     #[test]
@@ -1755,7 +1755,7 @@ mod tests {
         assert_eq!(in_words(2 * 3600 + 10 * 60), "in 2 h 10 min");
         assert_eq!(in_words(40 * 60 - 5), "in 40 min");
         assert_eq!(in_words(3 * 86_400 + 3600), "in 3 days");
-        assert_eq!((ago(30), ago(5 * 60), ago(2 * 3600 + 59), ago(30 * 3600), ago(4 * 86_400)), ("just now".into(), "5 min ago".into(), "2 h ago".into(), "yesterday".into(), "4 days ago".into()));
+        assert_eq!((ago(30), ago(5 * 60), ago(2 * 3600 + 59), ago(30 * 3600), ago(4 * 86_400)), ("hace un momento".into(), "5 min ago".into(), "2 h ago".into(), "yesterday".into(), "4 days ago".into()));
         assert_eq!((pct(0.62), pct(0.8 - 1e-7), pct(1.4)), ("62%".into(), "80%".into(), "140%".into()));
         assert_eq!((group(1_250), tokens(1_234_567), tokens(820_400)), ("1,250".into(), "1.2M".into(), "820K".into()));
         assert_eq!(money_words(&Money::usd(4.2)), ("$4.20".into(), "left".into()));
@@ -1773,16 +1773,16 @@ mod tests {
         let secret = usage::provider(id).takes_key().expect("OpenRouter takes a key").secret;
         let labels = |st: &AppState| row_buttons(st, id).into_iter().map(|b| b.0).collect::<Vec<_>>();
         read(&mut st, id, None, Some(Trouble::NeedsKey));
-        assert_eq!(labels(&st), ["Add key"]);
+        assert_eq!(labels(&st), ["Agregar clave"]);
         // Found without a typed key (its variable): nothing to add.
         let mut s = Snapshot::new(id, st.unix, Source::Online);
         s.balance = Some(Money::usd(1.0));
         read(&mut st, id, Some(s), None);
         assert!(labels(&st).is_empty());
         st.usage.keys.insert(secret);
-        assert_eq!(labels(&st), ["Change key"]);
+        assert_eq!(labels(&st), ["Cambiar clave"]);
         st.ui.usage.editing = Some(id);
-        assert_eq!(labels(&st), ["Cancel"]);
+        assert_eq!(labels(&st), ["Cancelar"]);
         // Oyenza Inference: its connection instead.
         assert_eq!(row_buttons(&st, ProviderId::Oyenza).into_iter().map(|b| b.0).collect::<Vec<_>>(), [oyenza::CONNECT]);
         st.usage.inference = InferenceLink::On { account: "a•••@example.com".into() };
