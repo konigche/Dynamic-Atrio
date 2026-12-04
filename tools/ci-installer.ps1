@@ -152,7 +152,12 @@ if ($walked) {
     Write-Host "SKIP  notifications identity (installed with /S, which leaves that section out)"
 }
 $nameFile = Join-Path $env:LOCALAPPDATA "DynamicAtrio\instalador.txt"
-Check "installer leaves its name for the island" ([bool]((Get-Content -Raw $nameFile -ErrorAction SilentlyContinue) -match [regex]::Escape($fakeSignIn))) $nameFile
+$log = Join-Path $env:LOCALAPPDATA "DynamicAtrio\poni.log"
+# The island opens when the installer ends and reads (then deletes) that file at once,
+# so by now it may be gone: either it still holds the name or the island took it.
+$leftName = [bool]((Get-Content -Raw $nameFile -ErrorAction SilentlyContinue) -match [regex]::Escape($fakeSignIn))
+$tookAlready = [bool](Select-String -Path $log -SimpleMatch "taking the installer's sign-in" -Quiet -ErrorAction SilentlyContinue)
+Check "installer leaves its name for the island" ($leftName -or $tookAlready) $nameFile
 try {
     [System.Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap().Save((Join-Path $Out "exe-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png)
 } catch { Write-Host "icon extract failed: $_" }
@@ -165,7 +170,6 @@ $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 Shot "4-island" ([System.Drawing.Rectangle]::new($screen.Left, $screen.Top, $screen.Width, [Math]::Min(240, $screen.Height)))
 Shot "5-tray" ([System.Drawing.Rectangle]::new($screen.Right - 520, $screen.Bottom - 120, 520, 120))
 Check "app running after install" (@(Get-Process poni -ErrorAction SilentlyContinue).Count -gt 0)
-$log = Join-Path $env:LOCALAPPDATA "DynamicAtrio\poni.log"
 $took = WaitFor { Select-String -Path $log -SimpleMatch "taking the installer's sign-in" -Quiet -ErrorAction SilentlyContinue } 15
 Check "island takes the installer's sign-in once" ($took -and -not (Test-Path $nameFile)) $log
 if ($walked) {
