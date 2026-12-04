@@ -25,14 +25,20 @@ capability. Upstream gets one from the Microsoft Store package
 ## Making the package
 
 ```
-python tools/make_sparse.py dist/DynamicAtrio-avisos-unsigned.msix
+python tools/make_sparse.py dist/sparse-layout
+makeappx pack /nv /o /d dist\sparse-layout /p dist\DynamicAtrio-avisos-unsigned.msix
 osslsigncode sign -certs atrio-avisos.crt -key atrio-avisos.key \
   -in dist/DynamicAtrio-avisos-unsigned.msix -out dist/DynamicAtrio-avisos.msix
 openssl x509 -in atrio-avisos.crt -outform der -out dist/DynamicAtrio-avisos.cer
 ```
 
-On Windows, `makeappx pack /nv /d <layout>` and `signtool sign /fd SHA256`
-work too. The certificate's subject must be exactly the manifest's Publisher,
+`makeappx` comes with the Windows SDK (on GitHub's Windows runners too);
+`signtool sign /fd SHA256` signs as well as osslsigncode. Pack with makeappx,
+not as a plain zip: Windows refused a package zipped by hand (0x8007000B,
+"Package could not be opened", and a signature that "did not verify"), while
+makeappx's (ZIP64, data descriptors) registers.
+
+The certificate's subject must be exactly the manifest's Publisher,
 `CN=RA Studio Dynamic Atrio`, with the code signing usage. It is a
 self-signed certificate: its key never goes in this repository (Rafael's
 copy lives with the project files). The package's Version changes only when

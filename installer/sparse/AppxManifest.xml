@@ -7,7 +7,7 @@
   still installed, started and updated like the installer build, and nothing it
   writes is virtualized (unvirtualizedResources).
 
-  tools/make_sparse.py packs it; docs/avisos-windows.md signs and installs it.
+  tools/make_sparse.py lays it out, makeappx packs it; docs/avisos-windows.md signs and installs it.
   Name, Publisher and the Application Id must match the msix element in
   crates/poni/res/poni.manifest, and Publisher the subject of the certificate.
   Bump Version only when this file changes: Windows won't register a version
