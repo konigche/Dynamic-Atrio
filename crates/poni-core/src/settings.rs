@@ -168,6 +168,9 @@ pub struct Settings {
     /// Dynamic Atrio: while 3ds Max renders (and the monitor is on), Windows
     /// doesn't go to sleep; the display may still turn off. On by default.
     pub max_awake: bool,
+    /// Dynamic Atrio: with the Hidden look, a thin bar at the top edge marks
+    /// where the island waits, like a phone's home bar. On by default.
+    pub hidden_bar: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -325,6 +328,7 @@ impl Default for Settings {
             atrio_tasks: true,
             max_monitor: false,
             max_awake: true,
+            hidden_bar: true,
         }
     }
 }
