@@ -23,6 +23,7 @@ pub mod notifications;
 pub mod oyenza;
 pub mod prayer;
 pub mod record;
+pub mod render;
 pub mod reply;
 pub mod script;
 pub mod settings;
@@ -63,6 +64,9 @@ pub enum PageKind {
     Shelf,
     Tasks,
     Focus,
+    /// Dynamic Atrio: 3ds Max's renders, while its monitor is on
+    /// (`pages::render`).
+    Render,
     /// AI usage: how much of each AI coding plan is left (`pages::usage`).
     /// Part of Studio Pro: in the row with it, until switched off.
     Ai,
@@ -111,12 +115,13 @@ pub enum PageKind {
 impl PageKind {
     /// The tab row's order: the island's own pages, Oyenza, then the
     /// add-ons' pages and the "+".
-    pub const ALL: [PageKind; 21] = [
+    pub const ALL: [PageKind; 22] = [
         PageKind::Media,
         PageKind::Today,
         PageKind::Shelf,
         PageKind::Tasks,
         PageKind::Focus,
+        PageKind::Render,
         PageKind::Ai,
         PageKind::Oyenza,
         PageKind::Health,
@@ -139,6 +144,7 @@ impl PageKind {
         match self {
             PageKind::Media => "media",
             PageKind::Focus => "focus",
+            PageKind::Render => "render",
             PageKind::Ai => "ai",
             PageKind::Health => "health",
             PageKind::Ielts => "ielts",
@@ -171,6 +177,7 @@ impl PageKind {
         match self {
             PageKind::Media => "Música",
             PageKind::Focus => "Focus",
+            PageKind::Render => "Render",
             PageKind::Ai => "IA",
             PageKind::Health => "Health",
             PageKind::Ielts => "IELTS",
@@ -197,6 +204,7 @@ impl PageKind {
         match self {
             PageKind::Media => Icon::Music,
             PageKind::Focus => Icon::Timer,
+            PageKind::Render => Icon::Clapper,
             PageKind::Ai => Icon::Ai,
             PageKind::Health => Icon::Steps,
             PageKind::Ielts => Icon::Mic,
@@ -283,6 +291,7 @@ fn row(st: &AppState, open: Option<PageKind>) -> Vec<PageKind> {
         .into_iter()
         .filter(|&p| match p {
             PageKind::Health => st.health_on(),
+            PageKind::Render => st.max_on(),
             PageKind::Ielts => st.ielts_on(),
             PageKind::Notes => st.notes_on(),
             PageKind::Ai => st.ai_usage_on(),
@@ -314,6 +323,7 @@ pub fn content_height(p: PageKind, st: &AppState) -> f32 {
     match p {
         PageKind::Media => media::height(st),
         PageKind::Focus => focus::height(st),
+        PageKind::Render => render::height(st),
         PageKind::Ai => usage::height(st),
         PageKind::Health => health::height(st),
         PageKind::Ielts => ielts::height(st),
@@ -355,6 +365,7 @@ pub fn next_wake(page: PageKind, st: &AppState) -> Option<f64> {
         PageKind::Notes => notes::next_wake(st),
         PageKind::Focus => focus::next_wake(st),
         PageKind::Reply => reply::next_wake(st),
+        PageKind::Render => render::next_wake(st),
         _ => None,
     };
     // Oyen in the Oyenza tab (and beside the pin in his theme) blinks and
@@ -478,6 +489,7 @@ pub(crate) fn draw_page(ui: &mut Ui, st: &mut AppState, area: Rect, page: PageKi
         PageKind::Notifications => notifications::draw(ui, st, area),
         PageKind::Addons => addons::draw(ui, st, area),
         PageKind::Reply => reply::draw(ui, st, area),
+        PageKind::Render => render::draw(ui, st, area),
         PageKind::Settings => settings::draw(ui, st, area),
     }
 }

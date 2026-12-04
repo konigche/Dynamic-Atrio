@@ -209,6 +209,8 @@ pub enum AppEvent {
     /// Paired phones: pairing done, the list changed, files from a phone.
     Paired(poni_core::pairdrop::MeetEvent),
     Oyenza(OyenzaEvent),
+    /// Dynamic Atrio: 3ds Max's renders and work time (`services::max`).
+    Max(crate::services::max::MaxEvent),
     /// Where an add-on's files stand (`services::addons`).
     Addon { id: &'static str, status: poni_core::addons::Status },
     /// What the update file said (`services::update`).

@@ -497,6 +497,41 @@ pub enum AgendaState {
     Unavailable,
 }
 
+/// Dynamic Atrio: what the island knows of 3ds Max.
+#[derive(Default)]
+pub struct MaxState {
+    /// Jobs rendering first, then the newest ended ones.
+    pub jobs: Vec<poni_core::isla_max::MaxJob>,
+    /// The newest frame's picture: job, frame, image.
+    pub picture: Option<(String, i64, crate::gfx::Image)>,
+    /// The PC's day, and the time in 3ds Max on its last days.
+    pub today: String,
+    pub days: Vec<poni_core::isla_max::WorkDay>,
+    /// The 3ds Max versions whose startup folder has the script (read when
+    /// the monitor starts and after installing).
+    pub installed: Vec<String>,
+    /// What the last install did, for Settings.
+    pub install_said: Option<String>,
+}
+
+impl MaxState {
+    /// The job the island shows: one rendering (one in trouble first), or
+    /// the newest.
+    pub fn shown(&self) -> Option<&poni_core::isla_max::MaxJob> {
+        self.jobs.iter().filter(|j| j.live()).max_by_key(|j| j.trouble()).or_else(|| self.jobs.first())
+    }
+
+    /// The job rendering now, for the closed island.
+    pub fn live(&self) -> Option<&poni_core::isla_max::MaxJob> {
+        self.jobs.iter().filter(|j| j.live()).max_by_key(|j| j.trouble())
+    }
+
+    /// The picture of `job`, if it has one.
+    pub fn picture_of(&self, job: &str) -> Option<&crate::gfx::Image> {
+        self.picture.as_ref().filter(|(j, _, _)| j == job).map(|(_, _, i)| i)
+    }
+}
+
 /// What the Oyenza tab and its notices show (`pages::oyenza`), and the Today
 /// page's day (`pages::today`). Oyen's moods never read any of it: money
 /// never makes him happier or a bill sadder.
@@ -949,6 +984,9 @@ pub struct AppState {
     /// Whether the meeting server answers (None = not asked yet: no pairs).
     pub pair_server: Option<bool>,
     pub oyenza: OyenzaState,
+    /// Dynamic Atrio: 3ds Max's renders and hours (`services::max`), while
+    /// its monitor is on.
+    pub max: MaxState,
     /// Where each add-on stands, by id (every one in `poni_core::addons::ALL`).
     pub addons: BTreeMap<&'static str, AddonStatus>,
     /// New versions (`crate::updates`): what Settings, the menu and the
@@ -1055,6 +1093,7 @@ impl AppState {
             paired: Vec::new(),
             pair_server: None,
             oyenza: OyenzaState::default(),
+            max: MaxState::default(),
             addons: BTreeMap::new(),
             update: UpdateView::default(),
             prayer: PrayerState::default(),
@@ -1099,6 +1138,7 @@ impl AppState {
             PageKind::Ielts => !st.ielts_on(),
             PageKind::Notes => !st.notes_on(),
             PageKind::Ai => !st.ai_usage_on(),
+            PageKind::Render => !st.max_on(),
             // Dynamic Atrio: the Reply page lasts one answer.
             PageKind::Reply => true,
             p => st.tab_hidden(p),
@@ -1225,6 +1265,12 @@ impl AppState {
     }
 
     /// The Meeting notes add-on is on: the Notes tab shows.
+    /// Dynamic Atrio: the 3ds Max monitor is on (Windows): the Render tab
+    /// shows and renders show on the closed island.
+    pub fn max_on(&self) -> bool {
+        cfg!(windows) && !upstream_features() && self.settings.max_monitor
+    }
+
     pub fn notes_on(&self) -> bool {
         // Dynamic Atrio: off until meeting notes are written up by Atrio
         // instead of Oyenza's server (phase 2).

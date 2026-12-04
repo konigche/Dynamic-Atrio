@@ -40,6 +40,9 @@ pub enum Activity {
     /// Dynamic Atrio: the minutes before a scheduled post goes out
     /// ("TikTok en 12 min"), while nothing else is live.
     Post,
+    /// Dynamic Atrio: 3ds Max rendering: a ring with how far, and "12/48"
+    /// (or the minutes of a single image), orange or red when it needs a look.
+    Render,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,6 +128,8 @@ const NOTES_WRITING_W: f32 = 170.0;
 const NOTES_HEAD_W: f32 = 24.0;
 /// The countdown to a post: the clock, then room for "Instagram en 15 min".
 const POST_W: f32 = 196.0;
+/// A render: the ring, then "Render 128/240" or "Detenido 12/48".
+const RENDER_W: f32 = 176.0;
 
 /// Modes with the same key share content (no cross-fade between them).
 pub fn content_key(m: &Mode) -> u32 {
@@ -139,6 +144,7 @@ pub fn content_key(m: &Mode) -> u32 {
         Mode::Activity(Activity::Download) => 8,
         Mode::Activity(Activity::Notes) => 9,
         Mode::Activity(Activity::Post) => 15,
+        Mode::Activity(Activity::Render) => 16,
         Mode::Hud(t) => 10 + *t as u32,
         Mode::Notice => 20,
         Mode::Expanded(_) => 30,
@@ -194,6 +200,11 @@ pub fn current_activity(st: &AppState) -> Option<Activity> {
     if st.game.active {
         return Some(Activity::Game);
     }
+    // Dynamic Atrio: a render in trouble takes the island from music and the
+    // timer: it needs a look now.
+    if render_live(st).is_some_and(|j| j.trouble()) {
+        return Some(Activity::Render);
+    }
     let media = st.settings.show_media_activity
         && st.media.as_ref().is_some_and(|m| m.is_playing() || media_grace_end(st).is_some_and(|end| st.now < end));
     let timer = st.pomodoro.is_active();
@@ -201,9 +212,10 @@ pub fn current_activity(st: &AppState) -> Option<Activity> {
         (true, true) => Some(Activity::MediaTimer),
         (true, false) => Some(Activity::Media),
         (false, true) => Some(Activity::Timer),
-        // Downloads under way come last: they run for minutes and their
-        // page has the details, so music and the timer keep the island;
-        // they show while nothing else is live.
+        // Downloads and renders under way come last: they run for minutes
+        // and their pages have the details, so music and the timer keep the
+        // island; they show while nothing else is live.
+        _ if render_live(st).is_some() => Some(Activity::Render),
         _ if downloading(st) => Some(Activity::Download),
         // Dynamic Atrio: a post about to go out, while nothing else is live.
         _ if post_countdown(st).is_some() => Some(Activity::Post),
@@ -222,6 +234,14 @@ pub fn post_countdown(st: &AppState) -> Option<(String, i64)> {
     let left = poni_core::isla_notices::minutes_left(next, st.unix)?;
     let net = if next.network.is_empty() { "Tu post".to_string() } else { next.network.clone() };
     Some((net, left))
+}
+
+/// Dynamic Atrio: the job 3ds Max renders, while its monitor is on.
+pub fn render_live(st: &AppState) -> Option<&poni_core::isla_max::MaxJob> {
+    if !st.max_on() {
+        return None;
+    }
+    st.max.live()
 }
 
 /// Downloads wait or run (the Downloader add-on).
@@ -332,6 +352,7 @@ pub fn geom(m: &Mode, st: &AppState) -> Geom {
         Mode::Activity(Activity::Download) => Geom::new(if download_many(st) { DOWNLOAD_MANY_W } else { DOWNLOAD_W }, 32.0, 15.0),
         Mode::Activity(Activity::Notes) => Geom::new(notes_w(st), 32.0, 15.0),
         Mode::Activity(Activity::Post) => Geom::new(POST_W, 32.0, 15.0),
+        Mode::Activity(Activity::Render) => Geom::new(RENDER_W, 32.0, 15.0),
         Mode::Hud(HudTag::Volume) => Geom::new(316.0, 40.0, 19.0),
         Mode::Hud(HudTag::Charging) | Mode::Hud(HudTag::LowBattery) => Geom::new(300.0, 40.0, 19.0),
         Mode::Hud(HudTag::Bluetooth) => Geom::new(336.0, 46.0, 22.0),
@@ -401,6 +422,11 @@ pub fn next_wake(m: &Mode, st: &AppState) -> Option<f64> {
     }
     if let Some(t) = crate::pill::next_wake(m, st) {
         consider(t);
+    }
+    // A single image's pill shows its minutes: the next one (frames of a
+    // sequence change it as they finish).
+    if *m == Mode::Activity(Activity::Render) && render_live(st).is_some_and(|j| j.file.total <= 1) {
+        consider(now + (60 - st.unix.rem_euclid(60)) as f64 + 0.05);
     }
     next
 }
@@ -665,6 +691,7 @@ fn draw_activity(ui: &mut Ui, st: &mut AppState, a: Activity, body: Rect) {
             let ts = TextStyle::body().weight(Weight::Semibold).tabular().color(col);
             ui.c.text(&text, Rect::new(body.x + 38.0, body.y, body.w - 38.0 - 14.0, body.h), &ts);
         }
+        Activity::Render => draw_render(ui, st, body),
         Activity::MediaTimer => {
             // Art on the left; the ring sits right next to its countdown.
             art_or_icon(ui, st, art, playing);
@@ -680,6 +707,32 @@ fn draw_activity(ui: &mut Ui, st: &mut AppState, a: Activity, body: Rect) {
             ui.c.ring(c, 7.0, 2.2, p.progress(st.now), RING_TRACK, col);
         }
     }
+}
+
+/// The render's pill: the ring (how far, in the accent; orange when a
+/// frame runs slow, red when it seems stuck or 3ds Max closed), then
+/// "Render 12/48", or the minutes of a single image.
+fn draw_render(ui: &mut Ui, st: &AppState, body: Rect) {
+    use poni_core::isla_max::Health;
+    let Some(j) = render_live(st) else { return };
+    let cy = body.center().y;
+    let f = &j.file;
+    let (word, col) = match j.health {
+        Health::Stalled => ("Detenido", palette::RED),
+        Health::Crashed => ("Cerrado", palette::RED),
+        Health::Slow => ("Lento", palette::ORANGE),
+        Health::Ok => ("Render", st.accent),
+    };
+    let c = Point::new(body.x + 12.0 + 9.0, cy);
+    if f.total > 1 {
+        ui.c.ring(c, 9.0, 2.4, f.progress(), RING_TRACK, col);
+    } else {
+        ui.c.stroke_circle(c, 8.0, col, 2.0);
+    }
+    ui.c.icon(Icon::Clapper, Rect::from_center(c, 9.0, 9.0), col);
+    let text = if f.total > 1 { format!("{word} {}/{}", f.done, f.total) } else { format!("{word} {}", poni_core::isla_max::span(f.frame_running_s(st.unix))) };
+    let ts = TextStyle::body().weight(Weight::Semibold).tabular().color(col);
+    ui.c.text(&text, Rect::new(body.x + 40.0, body.y, body.w - 40.0 - 14.0, body.h), &ts);
 }
 
 /// The countdown's OK in the right end of its pill `body` (the app acts on
@@ -1273,6 +1326,36 @@ mod tests {
         song.hud = None;
         assert!(!is_live(&Mode::Aside, &song));
         assert!(is_live(&media, &song));
+    }
+
+    /// 3ds Max rendering a sequence of 10 frames, 3 done, with the monitor on.
+    fn rendering(health: poni_core::isla_max::Health) -> AppState {
+        use poni_core::isla_max::{MaxJob, RenderFile};
+        let mut st = playing(None);
+        st.settings.max_monitor = true;
+        let file = RenderFile { job: "mx0123456789ab".into(), state: "rendering".into(), total: 10, done: 3, started: "2026-12-04T01:00:00Z".into(), ..Default::default() };
+        st.max.jobs = vec![MaxJob { file, health, alive: true, fresh: true, thumb: None }];
+        st
+    }
+
+    #[test]
+    fn a_render_waits_for_music_unless_it_needs_a_look() {
+        use poni_core::isla_max::Health;
+        // Music keeps the island while the render goes fine.
+        let fine = rendering(Health::Ok);
+        assert_eq!(current_activity(&fine), Some(Activity::Media));
+        let mut quiet = rendering(Health::Ok);
+        quiet.media = None;
+        assert_eq!(current_activity(&quiet), Some(Activity::Render));
+        assert_eq!(content_key(&Mode::Activity(Activity::Render)), 16);
+        // Nothing moves on its own: no frames for it.
+        assert!(!is_live(&Mode::Activity(Activity::Render), &quiet));
+        // Stuck: it takes the island from the music.
+        assert_eq!(current_activity(&rendering(Health::Stalled)), Some(Activity::Render));
+        // The monitor off: nothing of it.
+        let mut off = rendering(Health::Stalled);
+        off.settings.max_monitor = false;
+        assert_eq!(current_activity(&off), Some(Activity::Media));
     }
 
     /// A download of `url` added to the list (queued).

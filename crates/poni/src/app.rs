@@ -83,6 +83,10 @@ const ATRIO_NOTICE_S: f64 = 8.0;
 /// One with a button of its own (Hecha, Posponer...) stays longer, to reach it.
 const ATRIO_ACT_NOTICE_S: f64 = 14.0;
 const ATRIO_GOLD: Color = Color::hex(0xE9B95A);
+/// Dynamic Atrio: a finished render's notice, and one that needs a look
+/// (stuck, closed, slow), which stays longer.
+const MAX_NOTICE_S: f64 = 8.0;
+const MAX_ALERT_S: f64 = 20.0;
 /// Record pressed: how long the Record page says "Opening the recorder"
 /// without word from it (a cold start of the recorder takes a few seconds).
 const REC_OPENING_S: f64 = 15.0;
@@ -490,6 +494,10 @@ pub struct App {
     /// kept (`Settings::system_history_on`: System on, its history kept),
     /// else from the first time the page opens or a game's readout needs it.
     sysmon: Option<services::sysmon::SysMon>,
+    /// Dynamic Atrio: 3ds Max's folder, watched while its monitor is on.
+    max: Option<services::max::MaxWatcher>,
+    /// Windows is kept awake for a render now.
+    max_awake: bool,
     /// The System page is open (its readings come each second).
     sysmon_on: bool,
     /// What the System reader was last told about nobody being there and battery saver.
@@ -754,6 +762,8 @@ impl App {
             shown: false,
             stats_on: false,
             sysmon: None,
+            max: None,
+            max_awake: false,
             sysmon_on: false,
             sysmon_rest: poni_core::sysmon::Rest::default(),
             oyenza_watch: false,
@@ -821,6 +831,7 @@ impl App {
             if self.st.settings.system_history_on() {
                 self.start_sysmon();
             }
+            self.set_max();
             // A frame count left running by a Poni that crashed, and whether
             // Windows lets this sign-in read frames (the System page shows it).
             services::frames::stop_stale();
@@ -2384,6 +2395,133 @@ impl App {
 
     /// Atrio's new notices on the island (newest first; several say how
     /// many). A click opens the newest's page in Atrio and marks them read.
+    /// Dynamic Atrio: 3ds Max's folder is watched while its monitor is on
+    /// (and the island isn't the self-test's), and not otherwise.
+    fn set_max(&mut self) {
+        let on = self.st.max_on() && self.services.is_some();
+        if on && self.max.is_none() {
+            self.st.max.installed = services::max::installed_versions();
+            match services::max::MaxWatcher::start(self.sink.clone()) {
+                Ok(w) => self.max = Some(w),
+                Err(e) => crate::pwarn!("max: {e}"),
+            }
+        } else if !on && self.max.is_some() {
+            self.max = None;
+            self.sync_max_awake();
+            self.st.max = crate::state::MaxState { installed: std::mem::take(&mut self.st.max.installed), ..Default::default() };
+            self.request_frame();
+        }
+    }
+
+    fn on_max(&mut self, ev: services::max::MaxEvent) {
+        use services::max::MaxEvent;
+        if self.max.is_none() {
+            return;
+        }
+        match ev {
+            MaxEvent::Jobs(jobs) => {
+                // What changed goes to Atrio (old files from before the island started don't).
+                for j in jobs.iter().filter(|j| j.fresh) {
+                    if self.st.max.jobs.iter().any(|p| p == j) {
+                        continue;
+                    }
+                    self.oyenza(OyenzaCmd::MaxJob { file: Box::new(j.file.clone()), health: j.health, closed: j.file.rendering() && !j.alive, thumb: j.thumb.clone() });
+                }
+                self.st.max.jobs = jobs;
+                if let Some((job, _, _)) = &self.st.max.picture {
+                    if !self.st.max.jobs.iter().any(|j| &j.file.job == job) {
+                        self.st.max.picture = None;
+                    }
+                }
+            }
+            MaxEvent::Said { ev, file } => self.max_notice(ev, &file),
+            MaxEvent::DiskLow { drive, free, scene } => {
+                let notice = Notice {
+                    icon: Icon::Disk,
+                    color: palette::ORANGE,
+                    title: format!("Queda poco espacio en {}", drive.trim_end_matches('\\')),
+                    title_dim: String::new(),
+                    subtitle: format!("{} libres; el render de {scene} podría no caber.", poni_core::isla_max::gb(free)),
+                    until: self.st.now + MAX_ALERT_S,
+                    action: Some(NoticeAction::OpenPage(PageKind::Render)),
+                    inline: None,
+                    reveal: None,
+                };
+                self.st.show_or_hold(notice, self.fullscreen_hidden);
+                self.st.chime();
+            }
+            MaxEvent::Picture { job, frame, image } => self.st.max.picture = Some((job, frame, image)),
+            MaxEvent::Work { today, days } => {
+                self.oyenza(OyenzaCmd::MaxWork { today: today.clone(), days: days.clone() });
+                self.st.max.today = today;
+                self.st.max.days = days;
+            }
+        }
+        self.sync_max_awake();
+        // A render overnight while nobody looks: the next frame catches up.
+        if !(self.locked || self.display_off) {
+            self.request_frame();
+        }
+    }
+
+    /// Windows stays awake while a render runs, if Settings says so.
+    fn sync_max_awake(&mut self) {
+        let want = self.max.is_some() && self.st.settings.max_awake && self.st.max.live().is_some();
+        if want != self.max_awake {
+            self.max_awake = want;
+            services::max::keep_awake(want);
+            crate::pinfo!("max: {}", if want { "keeping the PC awake for a render" } else { "the PC may sleep again" });
+        }
+    }
+
+    /// The island's own notice of a render (Atrio tells the phone).
+    fn max_notice(&mut self, ev: poni_core::isla_max::Event, file: &poni_core::isla_max::RenderFile) {
+        use poni_core::isla_max::Event;
+        let (title, subtitle) = poni_core::isla_max::event_words(ev, file, crate::clock::unix_now());
+        let color = match ev {
+            Event::Done => palette::GREEN,
+            Event::Slow => palette::ORANGE,
+            Event::Stalled | Event::Crashed => palette::RED,
+        };
+        let secs = if ev == Event::Done { MAX_NOTICE_S } else { MAX_ALERT_S };
+        let notice = Notice {
+            icon: Icon::Clapper,
+            color,
+            title,
+            title_dim: String::new(),
+            subtitle,
+            until: self.st.now + secs,
+            action: Some(NoticeAction::OpenPage(PageKind::Render)),
+            inline: None,
+            reveal: None,
+        };
+        self.st.show_or_hold(notice, self.fullscreen_hidden);
+        self.st.chime();
+    }
+
+    /// Settings' "Instalar": the script into every 3ds Max's startup folder,
+    /// and the monitor on.
+    fn install_max(&mut self) {
+        let said = match services::max::install() {
+            services::max::Installed::Into(v) => format!("Instalado en 3ds Max {}. Ábrelo de nuevo para que empiece.", v.join(", ")),
+            services::max::Installed::NoMax => "No encontré 3ds Max en esta PC. Ábrelo una vez y vuelve a intentar.".to_string(),
+            services::max::Installed::Failed(e) => {
+                crate::pwarn!("max: install failed ({e})");
+                "No se pudo copiar el script. Revisa que 3ds Max esté cerrado e inténtalo de nuevo.".to_string()
+            }
+        };
+        self.st.max.installed = services::max::installed_versions();
+        self.st.max.install_said = Some(said);
+        if !self.st.settings.max_monitor && !self.st.max.installed.is_empty() {
+            self.st.settings.max_monitor = true;
+            self.st.cmd(Command::SaveSettings);
+            self.set_max();
+        }
+        if let Some(w) = self.settings_win.as_mut() {
+            w.view.dirty = true;
+        }
+    }
+
     fn atrio_notice(&mut self, items: &[poni_core::isla_notices::Item]) {
         let Some((title, subtitle)) = poni_core::isla_notices::say(items) else { return };
         let first = &items[0];
@@ -2539,6 +2677,13 @@ impl App {
         // Atrio's notices on or off: the worker asks for them only while on.
         if before.atrio_notices != self.st.settings.atrio_notices {
             self.tell_oyenza_activity();
+        }
+        // 3ds Max's monitor on or off: its folder is watched only while on.
+        if before.max_monitor != self.st.settings.max_monitor {
+            self.set_max();
+        }
+        if before.max_awake != self.st.settings.max_awake {
+            self.sync_max_awake();
         }
         // Health on or off: the Oyenza worker asks for the steps only while
         // it's on, and off forgets the ones it had.
@@ -2895,6 +3040,7 @@ impl App {
             AppEvent::Phone(e) => self.on_phone(e),
             AppEvent::Paired(e) => self.on_paired(e),
             AppEvent::Oyenza(ev) => self.on_oyenza(ev),
+            AppEvent::Max(ev) => self.on_max(ev),
             AppEvent::Autostart(on) => self.st.ui.autostart = Some(on),
             AppEvent::Addon { id, status } => {
                 // A late report from before a switch-off doesn't bring it back.
@@ -5144,6 +5290,7 @@ impl App {
                     }
                 }
                 Command::OpenPath(p) => shell::open(&p),
+                Command::MaxInstall => self.install_max(),
                 Command::RevealPath(p) => shell::reveal(&p),
                 Command::DragOut(paths) => deferred.push(Deferred::DragOut(paths)),
                 Command::LoadThumb(p) => {
