@@ -37,6 +37,14 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.5.1",
+        date: "2026-12-04",
+        changes: &[
+            (Arreglo, "Al abrir una versión nueva de la isla, la que estaba abierta se cierra y la nueva toma su lugar."),
+            (Arreglo, "Iniciar con Windows abre la última copia de la isla que usaste."),
+        ],
+    },
+    Release {
         version: "0.5.0",
         date: "2026-12-04",
         changes: &[

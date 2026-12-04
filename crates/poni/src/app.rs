@@ -139,9 +139,14 @@ pub fn main_entry() -> i32 {
     // Single instance (the self-test may run next to a normal instance).
     let mutex_name = if selftest_dir.is_some() { w!("Local\\DynamicAtrio.Island.SelfTest") } else { w!("Local\\DynamicAtrio.Island") };
     let _mutex = unsafe { CreateMutexW(None, true, mutex_name) };
-    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+    // Dynamic Atrio: another copy (a newer exe just opened) takes the running one's place.
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS && (selftest_dir.is_some() || !crate::instance::take_over()) {
         pinfo!("another instance is running; exiting");
         return 0;
+    }
+    // Start with Windows opens the copy that ran last.
+    if selftest_dir.is_none() {
+        crate::autostart::follow_this_copy();
     }
     if let Err(e) = unsafe { OleInitialize(None) } {
         perror!("OleInitialize failed: {e}");
