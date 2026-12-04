@@ -42,6 +42,7 @@ pub const CHANGELOG: &[Release] = &[
         changes: &[
             (Arreglo, "Al abrir una versión nueva de la isla, la que estaba abierta se cierra y la nueva toma su lugar."),
             (Arreglo, "Iniciar con Windows abre la última copia de la isla que usaste."),
+            (Mejora, "Los avisos abren Atrio en la app instalada de tu PC, si la tienes, en vez del navegador."),
         ],
     },
     Release {

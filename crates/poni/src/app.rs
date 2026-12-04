@@ -1129,8 +1129,8 @@ impl App {
                     shell::open_app(&id);
                     opened = true;
                 }
-                Some(NoticeAction::OpenAtrio { url, ids }) => {
-                    shell::open(&url);
+                Some(NoticeAction::OpenAtrio { url, app, ids }) => {
+                    shell::open_atrio(app, url);
                     self.oyenza(OyenzaCmd::NoticeRead(ids));
                     opened = true;
                 }
@@ -2321,6 +2321,7 @@ impl App {
         let color = if items.iter().any(|i| i.urgent()) { palette::RED } else { ATRIO_GOLD };
         let action = NoticeAction::OpenAtrio {
             url: poni_core::isla_notices::open_url(first.url.as_deref()),
+            app: poni_core::isla_notices::app_link(first.url.as_deref()),
             ids: items.iter().map(|i| i.id.clone()).collect(),
         };
         let notice = Notice {
@@ -4391,8 +4392,8 @@ impl App {
             match self.st.notice.take().and_then(|n| n.action) {
                 Some(NoticeAction::OpenApp(id)) => shell::open_app(&id),
                 // Atrio's notice: its page in Atrio, and it's read.
-                Some(NoticeAction::OpenAtrio { url, ids }) => {
-                    shell::open(&url);
+                Some(NoticeAction::OpenAtrio { url, app, ids }) => {
+                    shell::open_atrio(app, url);
                     self.oyenza(OyenzaCmd::NoticeRead(ids));
                 }
                 _ => {}

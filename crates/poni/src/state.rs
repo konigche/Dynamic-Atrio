@@ -185,7 +185,7 @@ pub enum NoticeAction {
     OpenApp(String),
     /// Dynamic Atrio: open this Atrio page in the browser and mark these
     /// notices read (Atrio's notices). The island stays closed.
-    OpenAtrio { url: String, ids: Vec<String> },
+    OpenAtrio { url: String, app: Option<String>, ids: Vec<String> },
 }
 
 /// A one-click action shown as a small pill inside a notice (doesn't expand).
