@@ -188,9 +188,13 @@ fn run(selftest_dir: Option<String>) -> Result<i32> {
             pinfo!("settings: wrote back migrated / out-of-range values (v{})", settings.settings_version);
         }
     }
-    let (store, d_out): (Store, _) = load_json(&paths::store_path());
+    let (mut store, d_out): (Store, _) = load_json(&paths::store_path());
     if let Some(m) = d_out.message() {
         pwarn!("data: {m}");
+    }
+    // A first start has nothing to say "Actualizado a" about.
+    if d_out == LoadOutcome::Missing {
+        store.seen_version = crate::version::VERSION.to_string();
     }
 
     let (tx, rx) = mpsc::channel();
