@@ -100,6 +100,8 @@ pub enum Icon {
     Area,
     /// The Record page's inputs (system sound is `Volume`).
     Camera,
+    /// Dynamic Atrio: a clapperboard, for 3ds Max's renders.
+    Clapper,
     Mic,
     /// The Notifications tab: a bell.
     Bell,
@@ -348,6 +350,7 @@ pub fn parts(icon: Icon) -> &'static [Part] {
             s("M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"),
         ],
         Camera => p![s("M4 7h9.5A1.5 1.5 0 0 1 15 8.5v7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 7z"), s("M15 10.5l5-3v9l-5-3")],
+        Clapper => p![s("M4 10h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"), s("M3.3 9.6l-.5-2.1a1 1 0 0 1 .74-1.2l14.6-3.5a1 1 0 0 1 1.2.74l.5 2.1z"), s("M7.6 5.3l2.4 3.4"), s("M12.5 4.1l2.4 3.4")],
         Mic => p![s("M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z"), s("M5.5 11a6.5 6.5 0 0 0 13 0"), s("M12 17.5V21")],
         Download => p![s("M12 4v10.5"), s("M7.5 10L12 14.5 16.5 10"), s("M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16")],
         Stocks => p![s("M3.5 17.5l5.5-5.5 4 4 7.5-7.5"), s("M15 8.5h5.5V14")],
@@ -490,7 +493,7 @@ mod tests {
         Icon::Unlink, Icon::Gear,
         Icon::Gauge, Icon::App, Icon::Windows, Icon::Addons, Icon::Moon, Icon::Stop, Icon::Script, Icon::Record, Icon::Download,
         Icon::Stocks, Icon::Search,
-        Icon::Recorder, Icon::Screen, Icon::AppWindow, Icon::Area, Icon::Camera, Icon::Mic, Icon::Bell, Icon::Notes, Icon::Message,
+        Icon::Recorder, Icon::Screen, Icon::AppWindow, Icon::Area, Icon::Camera, Icon::Clapper, Icon::Mic, Icon::Bell, Icon::Notes, Icon::Message,
         Icon::Ai, Icon::OpenAi, Icon::Claude, Icon::OpenCode, Icon::Gemini, Icon::Antigravity, Icon::Cursor, Icon::Copilot, Icon::Kimi, Icon::Zai,
         Icon::MiniMax, Icon::OpenRouter, Icon::Oyenza,
         Icon::Lock,

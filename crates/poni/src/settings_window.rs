@@ -323,6 +323,8 @@ pub enum Key {
     AiNear,
     AtrioNotices,
     AtrioTasks,
+    MaxMonitor,
+    MaxInstall,
     SettingsFile,
     DataFolder,
     ReleaseNotes,
@@ -468,6 +470,21 @@ fn offset_text(ms: i32) -> String {
     }
 }
 
+/// Dynamic Atrio: the monitor's switch, then the script: where it is, or
+/// what installing it did.
+fn max_rows(st: &AppState) -> Vec<Item> {
+    let s = &st.settings;
+    let mut rows = vec![switch(Key::MaxMonitor, "Monitor de 3ds Max", Some("Renders en vivo en la isla y en Atrio, aviso si uno se detiene, y tus horas por escena"), s.max_monitor)];
+    let sub = match (&st.max.install_said, st.max.installed.is_empty()) {
+        (Some(said), _) => said.clone(),
+        (None, false) => format!("Instalado en 3ds Max {}", st.max.installed.join(", ")),
+        (None, true) => "3ds Max lo carga al abrir; lleva el avance y el tiempo de trabajo".to_string(),
+    };
+    let label = if st.max.installed.is_empty() { "Instalar" } else { "Reinstalar" };
+    rows.push(Item { key: Key::MaxInstall, label: "Script de 3ds Max".to_string(), sub: Some(sub), ctl: Ctl::Button(label) });
+    rows
+}
+
 /// What `section` shows for `st`.
 pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
     let s = &st.settings;
@@ -492,6 +509,9 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
                         switch(Key::AtrioTasks, "Tareas de Atrio", Some("La página Tareas muestra tus tareas de hoy en Atrio; Ctrl+Alt+N guarda una nota rápida en Notas"), s.atrio_tasks),
                     ],
                 ));
+                if cfg!(windows) {
+                    blocks.push(Block::Group(Some("3ds Max"), max_rows(st)));
+                }
             }
             blocks
         }
@@ -749,6 +769,11 @@ pub fn apply(st: &mut AppState, key: Key, act: Act) {
         Key::SystemHistory => s.system_history = !s.system_history,
         Key::AtrioNotices => s.atrio_notices = !s.atrio_notices,
         Key::AtrioTasks => s.atrio_tasks = !s.atrio_tasks,
+        Key::MaxMonitor => s.max_monitor = !s.max_monitor,
+        Key::MaxInstall => {
+            st.cmd(Command::MaxInstall);
+            return;
+        }
         Key::IdleLook => {
             let looks = status::looks(theme);
             match act {
@@ -1897,6 +1922,7 @@ mod tests {
                     // Start with Windows waits for its reading; the buttons open things.
                     Key::Autostart => assert!(st.cmds.is_empty()),
                     Key::SettingsFile | Key::DataFolder | Key::ReleaseNotes | Key::LyricsCredit => assert!(opens, "{:?}", it.key),
+                    Key::MaxInstall => assert!(st.cmds.iter().any(|c| matches!(c, Command::MaxInstall))),
                     _ => assert!(saved, "{:?} didn't save", it.key),
                 }
             }

@@ -161,6 +161,10 @@ pub struct Settings {
     /// today instead of the list kept on this PC (`isla_tasks`). On by
     /// default; the switch is in Settings > General.
     pub atrio_tasks: bool,
+    /// Dynamic Atrio: renders and work time from 3ds Max, through the
+    /// island's script (`isla_max`). Off until the person turns it on in
+    /// Settings > General.
+    pub max_monitor: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -316,6 +320,7 @@ impl Default for Settings {
             notes_live: false,
             atrio_notices: true,
             atrio_tasks: true,
+            max_monitor: false,
         }
     }
 }

@@ -92,6 +92,12 @@ pub enum OyenzaCmd {
     NoticeAct { act: poni_core::isla_notices::Act, ids: Vec<String> },
     /// Dynamic Atrio: an answer typed on the Reply page.
     CommentReply { comment: String, text: String, ids: Vec<String> },
+    /// Dynamic Atrio: a 3ds Max job changed: to the Renders page in Atrio
+    /// (the latest state of each job goes; `closed`: 3ds Max closed mid
+    /// render), with the newest frame's thumbnail on disk.
+    MaxJob { file: Box<poni_core::isla_max::RenderFile>, health: poni_core::isla_max::Health, closed: bool, thumb: Option<(i64, std::path::PathBuf)> },
+    /// Dynamic Atrio: the time in 3ds Max on the PC's last days.
+    MaxWork { today: String, days: Vec<poni_core::isla_max::WorkDay> },
 }
 
 /// Requests for Notifications (`services::notifications`).
@@ -192,6 +198,9 @@ pub enum NotesCmd {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
     Media(MediaCmd),
+    /// Dynamic Atrio: copy the 3ds Max script into 3ds Max's startup folders
+    /// (Settings > General > 3ds Max).
+    MaxInstall,
     /// Open a file/folder with its default handler.
     OpenPath(String),
     /// Show a file in Explorer.

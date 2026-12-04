@@ -32,6 +32,10 @@
 //!   `isla_tasks::OPEN_GAP_S`) and every `isla_tasks::POLL_S` while it stays
 //!   on screen, and never otherwise; ticks, new tasks and quick notes go
 //!   when typed;
+//! - Dynamic Atrio: 3ds Max's jobs and hours (`services::max`) as they
+//!   change, whether or not the PC is in use (renders run overnight): a job
+//!   at most every `MAX_GAP` when something in it changed and every
+//!   `isla_max::BEAT_S` otherwise; the hours at most every `WORK_GAP`;
 //! - failures back off to 1, 2, 4 … 15 minutes, honouring `Retry-After`;
 //! - a 401 means the key was disconnected in oyenza.app (or ran out): the key
 //!   is deleted and the island says so once.
@@ -46,10 +50,11 @@ use crate::services::http::{Client, FetchError, Method, MtaGuard, Response};
 use poni_core::agenda;
 use poni_core::health::HealthSnapshot;
 use poni_core::isla_focus::{self, Block, Live, Sent};
+use poni_core::isla_max::{self, Health, RenderFile};
 use poni_core::isla_notices;
 use poni_core::isla_tasks;
 use poni_core::oyenza::{self, Claim, Link};
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -60,6 +65,13 @@ const NOTE_TIMEOUT: Duration = Duration::from_secs(30);
 const REFRESH_GAP: Duration = Duration::from_secs(30);
 /// A disconnect that couldn't reach the server is retried this often.
 const REVOKE_EVERY: Duration = Duration::from_secs(3600);
+/// A 3ds Max job goes to Atrio at most this often while it changes (a quick
+/// sequence finishes a frame every few seconds).
+const MAX_GAP: Duration = Duration::from_secs(30);
+/// 3ds Max's hours: the script writes them every minute of work.
+const WORK_GAP: Duration = Duration::from_secs(5 * 60);
+/// A thumbnail bigger than Atrio takes isn't sent.
+const MAX_THUMB_BYTES: u64 = 512 * 1024;
 
 /// What oyenza.app lists this computer as: the PC's name, or the Mac's as
 /// System Settings › General › About shows it.
@@ -229,6 +241,51 @@ struct Worker {
     next_tasks: Instant,
     tasks_asked: Option<Instant>,
     was_tasks: bool,
+    /// 3ds Max's jobs on their way to Atrio, and failures in a row.
+    max_jobs: HashMap<String, MaxSend>,
+    max_fails: u32,
+    /// The hours not sent yet, when they last went, and the next try.
+    max_work: Option<String>,
+    work_at: Option<Instant>,
+    next_work: Option<Instant>,
+}
+
+/// A job's state for Atrio: the file, its health, closed mid render, and
+/// the newest frame's thumbnail on disk.
+type MaxOut = (RenderFile, Health, bool, Option<(i64, std::path::PathBuf)>);
+
+/// A 3ds Max job on its way to Atrio.
+#[derive(Default)]
+struct MaxSend {
+    /// The latest state not sent yet.
+    out: Option<MaxOut>,
+    /// Frames whose thumbnail Atrio has.
+    sent: HashSet<i64>,
+    /// What the last sent state said (frames done, health…), and when it went.
+    said: String,
+    put_at: Option<Instant>,
+    next_try: Option<Instant>,
+}
+
+impl MaxSend {
+    /// When its latest state may go.
+    fn due(&self) -> Option<Instant> {
+        let (file, health, closed, _) = self.out.as_ref()?;
+        let gap = if !file.rendering() || *closed {
+            Duration::ZERO
+        } else if max_said(file, *health) != self.said {
+            MAX_GAP
+        } else {
+            Duration::from_secs(isla_max::BEAT_S)
+        };
+        let at = self.put_at.map_or_else(Instant::now, |t| t + gap);
+        Some(self.next_try.map_or(at, |t| t.max(at)))
+    }
+}
+
+/// What makes a job's state worth sending before its heartbeat.
+fn max_said(f: &RenderFile, h: Health) -> String {
+    format!("{}|{}|{}|{:?}|{}|{}", f.state, h.key(), f.done, f.frame, f.camera, f.total)
 }
 
 /// What waits to reach Atrio, in order (a block goes before its session's end).
@@ -276,6 +333,11 @@ fn worker_main(shared: Arc<Shared>, sink: EventSink) {
         next_tasks: now,
         tasks_asked: None,
         was_tasks: false,
+        max_jobs: HashMap::new(),
+        max_fails: 0,
+        max_work: None,
+        work_at: None,
+        next_work: None,
     };
     w.restore();
     loop {
@@ -407,6 +469,17 @@ impl Worker {
         if self.revoke.is_some() && a.in_use {
             consider(self.next_revoke);
         }
+        // 3ds Max: only while something waits for Atrio (in use or not).
+        if self.link.is_some() {
+            for j in self.max_jobs.values() {
+                if let Some(t) = j.due() {
+                    consider(t);
+                }
+            }
+            if let Some(t) = self.work_due() {
+                consider(t);
+            }
+        }
         next
     }
 
@@ -458,6 +531,17 @@ impl Worker {
             OyenzaCmd::AtrioNote(text) => self.atrio_note(text),
             OyenzaCmd::NoticeAct { act, ids } => self.notice_act(act, ids),
             OyenzaCmd::CommentReply { comment, text, ids } => self.comment_reply(comment, text, ids),
+            OyenzaCmd::MaxJob { file, health, closed, thumb } => {
+                if self.link.is_some() && isla_max::valid_job(&file.job) {
+                    let job = file.job.clone();
+                    self.max_jobs.entry(job).or_default().out = Some((*file, health, closed, thumb));
+                }
+            }
+            OyenzaCmd::MaxWork { today, days } => {
+                if self.link.is_some() {
+                    self.max_work = Some(isla_max::work_body(&today, &days));
+                }
+            }
             OyenzaCmd::CheckPro => {
                 let now = Instant::now();
                 if self.link.is_some() && self.pro_asked.is_none_or(|t| now - t >= REFRESH_GAP) {
@@ -514,6 +598,142 @@ impl Worker {
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();
         }
+        if self.link.is_some() {
+            self.send_max();
+        }
+    }
+
+    // ------------------------------------------------------------ 3ds Max
+
+    fn work_due(&self) -> Option<Instant> {
+        self.max_work.as_ref()?;
+        let at = self.work_at.map_or_else(Instant::now, |t| t + WORK_GAP);
+        Some(self.next_work.map_or(at, |t| t.max(at)))
+    }
+
+    /// The jobs and hours whose time came.
+    fn send_max(&mut self) {
+        let now = Instant::now();
+        let due: Vec<String> = self.max_jobs.iter().filter(|(_, j)| j.due().is_some_and(|t| t <= now)).map(|(k, _)| k.clone()).collect();
+        for job in due {
+            if self.link.is_none() || !self.send_job(&job) {
+                return;
+            }
+        }
+        // Ended and sent: nothing more to say about them.
+        self.max_jobs.retain(|_, j| j.out.is_some() || j.said.split('|').next() == Some("rendering"));
+        if self.link.is_some() && self.work_due().is_some_and(|t| t <= Instant::now()) {
+            self.send_work();
+        }
+    }
+
+    /// One job's latest state, then its newest thumbnail. False when Atrio
+    /// can't be reached (the rest waits too).
+    fn send_job(&mut self, job: &str) -> bool {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return false };
+        let Some(entry) = self.max_jobs.get(job) else { return true };
+        let Some((file, health, closed, thumb)) = entry.out.clone() else { return true };
+        let Some(url) = isla_max::job_url(job) else {
+            self.max_jobs.remove(job);
+            return true;
+        };
+        let body = isla_max::job_body(&file, health, &computer_name(), &entry.sent, closed);
+        match self.call(Method::Put, &url, Some(&key), Some(&body), TIMEOUT) {
+            Ok(r) if r.status == 401 => {
+                self.signed_out_by_server();
+                return false;
+            }
+            Ok(r) if (200..300).contains(&r.status) => {
+                self.max_fails = 0;
+                let e = self.max_jobs.entry(job.to_string()).or_default();
+                // Closed mid render, it went as stopped: nothing more to say.
+                e.said = if closed { "stopped".into() } else { max_said(&file, health) };
+                e.put_at = Some(Instant::now());
+                e.next_try = None;
+                // Only if nothing newer came meanwhile (commands run between calls, never during).
+                e.out = None;
+            }
+            Ok(r) if r.status == 429 || r.status >= 500 => return self.max_failed(job, &format!("HTTP {}", r.status)),
+            Ok(r) => {
+                // Refused (Diseños off, no permission): it won't go later either.
+                crate::pwarn!("atrio: a 3ds Max job was refused (HTTP {})", r.status);
+                self.max_jobs.remove(job);
+                return true;
+            }
+            Err(e) => return self.max_failed(job, &e.to_string()),
+        }
+        let Some((frame, path)) = thumb else { return true };
+        if self.max_jobs.get(job).is_some_and(|e| e.sent.contains(&frame)) {
+            return true;
+        }
+        let bytes = match std::fs::metadata(&path) {
+            Ok(m) if m.len() > 0 && m.len() <= MAX_THUMB_BYTES => std::fs::read(&path).ok(),
+            _ => None,
+        };
+        let (Some(bytes), Some(url)) = (bytes, isla_max::thumb_url(job, frame)) else { return true };
+        let auth = format!("Bearer {key}");
+        let res = self.client().and_then(|c| c.post_bytes(&url, &[("Authorization", auth.as_str())], &bytes, "image/jpeg", TIMEOUT));
+        match res {
+            Ok(r) if r.status == 401 => {
+                self.signed_out_by_server();
+                false
+            }
+            Ok(r) if (200..300).contains(&r.status) => {
+                if let Some(e) = self.max_jobs.get_mut(job) {
+                    e.sent.insert(frame);
+                }
+                true
+            }
+            Ok(r) => {
+                // The next frame's picture will try again.
+                crate::pwarn!("atrio: a render thumbnail didn't go (HTTP {})", r.status);
+                true
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: a render thumbnail didn't go ({e})");
+                true
+            }
+        }
+    }
+
+    fn max_failed(&mut self, job: &str, why: &str) -> bool {
+        let wait = isla_focus::retry_after_s(self.max_fails);
+        self.max_fails = self.max_fails.saturating_add(1);
+        if let Some(e) = self.max_jobs.get_mut(job) {
+            e.next_try = Some(Instant::now() + Duration::from_secs(wait));
+        }
+        crate::pwarn!("atrio: 3ds Max job kept ({why}); next try in {wait} s");
+        false
+    }
+
+    fn send_work(&mut self) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        let Some(body) = self.max_work.clone() else { return };
+        match self.call(Method::Post, &isla_max::work_url(), Some(&key), Some(&body), TIMEOUT) {
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            Ok(r) if (200..300).contains(&r.status) => {
+                if self.max_work.as_deref() == Some(body.as_str()) {
+                    self.max_work = None;
+                }
+                self.work_at = Some(Instant::now());
+                self.next_work = None;
+                self.max_fails = 0;
+            }
+            Ok(r) if r.status == 429 || r.status >= 500 => self.work_failed(&format!("HTTP {}", r.status)),
+            Ok(r) => {
+                crate::pwarn!("atrio: 3ds Max hours were refused (HTTP {})", r.status);
+                self.max_work = None;
+                self.work_at = Some(Instant::now());
+            }
+            Err(e) => self.work_failed(&e.to_string()),
+        }
+    }
+
+    fn work_failed(&mut self, why: &str) {
+        let wait = isla_focus::retry_after_s(self.max_fails);
+        self.max_fails = self.max_fails.saturating_add(1);
+        self.next_work = Some(Instant::now() + Duration::from_secs(wait));
+        crate::pwarn!("atrio: 3ds Max hours kept ({why}); next try in {wait} s");
     }
 
     // ------------------------------------------------------------ signing in
@@ -651,6 +871,9 @@ impl Worker {
         self.fails = 0;
         self.focus_queue.clear();
         self.focus_fails = 0;
+        self.max_jobs.clear();
+        self.max_work = None;
+        self.max_fails = 0;
         if let Err(e) = crate::services::secret::delete(&crate::paths::oyenza_link_path()) {
             crate::pwarn!("oyenza: cannot remove the saved sign-in ({e})");
         }

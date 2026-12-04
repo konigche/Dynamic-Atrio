@@ -37,6 +37,17 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.8.0",
+        date: "2026-12-04",
+        changes: &[
+            (Nuevo, "Monitor de 3ds Max: la isla cerrada muestra el render en curso, sus frames y cuánto falta."),
+            (Nuevo, "La página Render enseña la vista previa del último frame, la cámara, el promedio por frame y el tiempo restante."),
+            (Nuevo, "Aviso cuando un render termina, parece detenido, va lento o 3ds Max se cierra; también llega al teléfono."),
+            (Nuevo, "Tus horas en 3ds Max se cuentan solo mientras trabajas en el visor y pasan a Atrio por escena y proyecto."),
+            (Nuevo, "Ajustes > General > 3ds Max instala el script en 3ds Max con un botón."),
+        ],
+    },
+    Release {
         version: "0.7.0",
         date: "2026-12-04",
         changes: &[
