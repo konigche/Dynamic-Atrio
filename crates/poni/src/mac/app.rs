@@ -3009,7 +3009,7 @@ impl App {
                 Command::Download(c) => self.download_cmd(c),
                 // Notifications is a Windows add-on: a Mac can't read other apps' notifications.
                 Command::Notify(_) => {}
-                Command::OpenSettings => self.show_settings(),
+                Command::OpenSettings | Command::OpenSettingsAbout => self.show_settings(),
                 Command::Usage(c) => self.usage_cmd(c),
                 Command::Ielts(c) => self.ielts_cmd(c),
                 Command::Notes(c) => self.notes_cmd(c),

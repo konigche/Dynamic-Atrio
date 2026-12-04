@@ -188,9 +188,13 @@ fn run(selftest_dir: Option<String>) -> Result<i32> {
             pinfo!("settings: wrote back migrated / out-of-range values (v{})", settings.settings_version);
         }
     }
-    let (store, d_out): (Store, _) = load_json(&paths::store_path());
+    let (mut store, d_out): (Store, _) = load_json(&paths::store_path());
     if let Some(m) = d_out.message() {
         pwarn!("data: {m}");
+    }
+    // A first start has nothing to say "Actualizado a" about.
+    if d_out == LoadOutcome::Missing {
+        store.seen_version = crate::version::VERSION.to_string();
     }
 
     let (tx, rx) = mpsc::channel();
@@ -483,6 +487,8 @@ pub struct App {
     stocks_open: bool,
     /// The Today page is on screen: the worker asks for the day (`services::oyenza`).
     today_watch: bool,
+    /// Dynamic Atrio: the Focus page is on screen (Diseños' session is asked for).
+    focus_watch: bool,
     /// What the AI tab's worker was last told (`set_usage_watch`).
     usage_watch: services::usage::Watch,
     /// Show over games: the game's frames, counted while the readout shows.
@@ -566,6 +572,8 @@ pub struct App {
     /// New versions (`crate::updates`); None in the self-test and in a
     /// Store copy, which the Store updates.
     updater: Option<crate::updates::Updater>,
+    /// Dynamic Atrio: this version hasn't said "Actualizado a" yet (once the island is free).
+    whats_new: bool,
     /// Notifications' listener while it is on; None while it's
     /// off, in the download (no package identity) and in the self-test.
     notify: Option<services::notifications::Listener>,
@@ -734,6 +742,7 @@ impl App {
             oyenza_watch: false,
             stocks_open: false,
             today_watch: false,
+            focus_watch: false,
             usage_watch: services::usage::Watch::default(),
             frames: None,
             game_pid: None,
@@ -775,6 +784,7 @@ impl App {
             laid_spot: None,
             grab: None,
             updater: None,
+            whats_new: false,
             notify: None,
         })
     }
@@ -815,6 +825,8 @@ impl App {
             // releases, so following it would install Oyenza Studio over this
             // copy. Updates stay off until Atrio serves Dynamic Atrio's own
             // feed (phase 2); `UPDATES_ON` turns them back on then.
+            // Dynamic Atrio: a new version says so once, with its history in Settings.
+            self.whats_new = self.selftest.is_none() && self.st.store.seen_version != crate::version::VERSION;
             if UPDATES_ON && !crate::autostart::packaged() {
                 self.updater = Some(crate::updates::Updater::start(paths::data_dir().join("update.json"), &mut self.st, crate::updates::unix_now()));
                 self.schedule_update();
@@ -2000,6 +2012,7 @@ impl App {
             watching: self.oyenza_watch,
             today: self.today_watch,
             health: self.st.health_on(),
+            focus: self.focus_watch,
         }
     }
 
@@ -2012,6 +2025,16 @@ impl App {
     }
 
     /// The Today page came on screen or went: the worker asks for the day only meanwhile.
+    fn set_focus_watch(&mut self, on: bool) {
+        if on != self.focus_watch {
+            self.focus_watch = on;
+            if !on {
+                self.st.oyenza.live.remote = None;
+            }
+            self.tell_oyenza_activity();
+        }
+    }
+
     fn set_today_watch(&mut self, on: bool) {
         if on != self.today_watch {
             self.today_watch = on;
@@ -2146,6 +2169,10 @@ impl App {
                 self.st.oyenza.focus_state = crate::state::AgendaState::Unavailable;
             }
             OyenzaEvent::FocusFailed => self.st.oyenza.focus_state = crate::state::AgendaState::Failed,
+            OyenzaEvent::FocusRemote(remote) => pages::focus::on_remote(&mut self.st, remote),
+            OyenzaEvent::FocusLiveTaken(id) => pages::focus::on_taken_away(&mut self.st, &id, None),
+            OyenzaEvent::FocusTaken(remote) => pages::focus::on_take(&mut self.st, Some(remote)),
+            OyenzaEvent::FocusTakeFailed => pages::focus::on_take(&mut self.st, None),
             // Steps asked for before Health was switched off stay out.
             OyenzaEvent::Health(next) if self.st.health_on() => {
                 if let Some(steps) = self.st.take_health(next) {
@@ -3648,6 +3675,14 @@ impl App {
         if self.updater.as_mut().is_some_and(|u| u.announce(&mut self.st, free)) {
             self.request_frame();
         }
+        if self.whats_new && free && !self.in_selftest {
+            self.whats_new = false;
+            let headline = poni_core::changelog::headline(crate::version::VERSION).map(str::to_string);
+            self.st.notice = Some(crate::updates::updated_notice(headline, now + crate::updates::UPDATED_S));
+            self.st.store.seen_version = crate::version::VERSION.to_string();
+            self.st.save();
+            self.request_frame();
+        }
         // The AI tab's heads-up notices wait the same way, one at a time.
         // Over a game whose readout only peeks they wait for the game to
         // leave, as held money notices do, not for a peek.
@@ -3658,6 +3693,8 @@ impl App {
         if let Some(ended) = self.st.pomodoro.tick(now) {
             pages::focus::on_phase_ended(&mut self.st, ended);
         }
+        // Dynamic Atrio: Diseños on every device follows the island's timer.
+        pages::focus::sync_live(&mut self.st);
         self.prayer_tick();
         // Caffeine's reminder before last call waits for the island the same
         // way, behind a prayer's notice, which doesn't wait. The self-test's
@@ -3783,6 +3820,7 @@ impl App {
         self.set_sysmon(self.mode == Mode::Expanded(PageKind::System));
         self.set_oyenza_watch(self.mode == Mode::Expanded(PageKind::Oyenza));
         self.set_today_watch(self.mode == Mode::Expanded(PageKind::Today));
+        self.set_focus_watch(self.mode == Mode::Expanded(PageKind::Focus) && pages::focus::live_on(&self.st));
         self.set_stocks_watch();
         self.set_usage_watch();
         // The Pill theme floats the island below the top edge.
@@ -4316,7 +4354,8 @@ impl App {
             return;
         }
         if a == InlineAction::WhatsNew && self.st.notice.as_ref().is_some_and(|n| n.icon != Icon::Check) {
-            shell::open(&crate::version::notes_url());
+            // Dynamic Atrio: the history lives in Settings > Acerca de.
+            self.st.cmd(Command::OpenSettingsAbout);
         }
         let st = &mut self.st;
         // Already done: the check mark is showing.
@@ -4934,6 +4973,10 @@ impl App {
                     self.save_settings();
                 }
                 Command::OpenSettings => self.show_settings(deferred),
+                Command::OpenSettingsAbout => {
+                    self.collapse();
+                    self.open_settings_window(Some(crate::settings_window::Section::About), deferred);
+                }
                 Command::SaveStore => unsafe {
                     SetTimer(self.hwnd, TIMER_SAVE, 800, None);
                 },
