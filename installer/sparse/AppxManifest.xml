@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dynamic Atrio: package with external location ("sparse package"). It holds no
+  program, only this identity, which Windows gives to the poni.exe in the folder
+  it is registered for (Add-AppxPackage -ExternalLocation). With it, Windows lets
+  the island read other apps' notifications (WhatsApp, Telegram...). The exe is
+  still installed, started and updated like the installer build, and nothing it
+  writes is virtualized (unvirtualizedResources).
+
+  tools/make_sparse.py packs it; docs/avisos-windows.md signs and installs it.
+  Name, Publisher and the Application Id must match the msix element in
+  crates/poni/res/poni.manifest, and Publisher the subject of the certificate.
+  Bump Version only when this file changes: Windows won't register a version
+  that is already there.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap10 rescap">
+
+  <Identity Name="RAStudio.DynamicAtrio" Publisher="CN=RA Studio Dynamic Atrio" Version="1.0.0.0" ProcessorArchitecture="neutral" />
+
+  <Properties>
+    <DisplayName>Dynamic Atrio</DisplayName>
+    <PublisherDisplayName>RA Studio</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="es-mx" />
+  </Resources>
+
+  <Applications>
+    <Application Id="DynamicAtrio" Executable="poni.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <!-- No Start entry of its own: the installer's shortcut stays the one people use. -->
+      <uap:VisualElements
+        AppListEntry="none"
+        DisplayName="Dynamic Atrio"
+        Description="La isla de Atrio para Windows."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Other apps' notifications on the island, read on the PC and never sent anywhere.
+         Windows asks the person before it allows it. -->
+    <uap3:Capability Name="userNotificationListener" />
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Files and registry as without a package: the Run value, %LOCALAPPDATA%\DynamicAtrio,
+         and the 3ds Max script that the island installs for 3ds Max to find. -->
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

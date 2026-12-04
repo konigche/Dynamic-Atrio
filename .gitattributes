@@ -7,3 +7,7 @@ site/places/** -text
 # yt-dlp's recorded output (crates/poni-core/tests/fixtures/ytdlp): the parser
 # tests read the bytes yt-dlp wrote, so no line-ending conversion on checkout.
 crates/poni-core/tests/fixtures/ytdlp/** -text
+# The notifications setup for Windows (tools/avisos-windows.ps1): CRLF and a BOM, so
+# Windows PowerShell 5.1 reads its accents right.
+tools/avisos-windows.ps1 -text
+tools/activar-avisos.cmd -text

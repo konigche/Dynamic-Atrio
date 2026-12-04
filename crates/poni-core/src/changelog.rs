@@ -37,6 +37,15 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.9.0",
+        date: "2026-12-04",
+        changes: &[
+            (Nuevo, "Avisos de Windows en la isla: WhatsApp, Telegram y las demás apps, en tu PC y sin mandarlos a ningún lado."),
+            (Nuevo, "Se activan una vez con activar-avisos, que deja la isla en su carpeta y le da el permiso que Windows pide."),
+            (Mejora, "Al desinstalar la isla también se quita ese permiso."),
+        ],
+    },
+    Release {
         version: "0.8.0",
         date: "2026-12-04",
         changes: &[

@@ -163,6 +163,8 @@ pub fn main_entry() -> i32 {
     }
     if crate::autostart::packaged() {
         pinfo!("running as the Microsoft Store package");
+    } else if crate::autostart::identity() {
+        pinfo!("running with the notifications identity (installer/sparse)");
     }
     // Install on next start: the new version's Setup, downloaded and checked
     // earlier, runs now, before any window, and opens the new version.
@@ -689,8 +691,9 @@ impl App {
         st.local = clock::local_now();
         st.unix = clock::unix_now();
         st.accent = theme_accent(st.settings.theme);
-        // Notifications only where Windows lets this copy read them (the Store copy).
-        st.notify_can = crate::autostart::packaged();
+        // Notifications only where Windows lets this copy read them (a package
+        // identity: the Store copy, or the installed copy with installer/sparse).
+        st.notify_can = crate::autostart::identity();
         let mode = Mode::Idle;
         let mut island = Island::new(activities::geom(&mode, &st));
         island.set_floating(pill::on(st.settings.theme).then_some(pill::TOP_GAP));

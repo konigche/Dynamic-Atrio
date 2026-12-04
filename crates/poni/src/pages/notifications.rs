@@ -68,7 +68,7 @@ const SETTINGS: Button = ("Ajustes de Windows", NotifyCmd::OpenWindowsSettings, 
 fn access_look(access: NotifyAccess) -> (&'static str, Vec<Button>) {
     match access {
         NotifyAccess::Unknown => ("Consultando con Windows\u{2026}", vec![]),
-        NotifyAccess::NoPackage => ("Windows solo deja leer avisos a la versión instalada como paquete (MSIX).", vec![]),
+        NotifyAccess::NoPackage => ("Windows solo deja leer avisos a la isla instalada con activar-avisos.", vec![]),
         NotifyAccess::Ask => ("Windows te pregunta una vez antes de que la isla pueda leer avisos.", vec![("Permitir", NotifyCmd::Ask, true)]),
         NotifyAccess::Asking => ("Responde la pregunta de Windows para seguir.", vec![]),
         NotifyAccess::Unanswered => ("Windows no recibió respuesta. Pregunta otra vez o actívalo en los ajustes de Windows.", vec![("Preguntar otra vez", NotifyCmd::Ask, true), SETTINGS]),

@@ -23,10 +23,28 @@ const TASK_ID: &str = "DynamicAtrioStartup";
 /// Startup-task calls answer in milliseconds; never let one hang the UI thread.
 const TASK_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// True in the Microsoft Store build (the process has a package identity).
+/// Dynamic Atrio: the package with external location (installer/sparse) that
+/// gives the installed poni.exe an identity, so Windows lets it read other
+/// apps' notifications. It is installed and starts like the installer build
+/// (Run value, updates, nothing virtualized); only the identity is new.
+pub const SPARSE_NAME: &str = "RAStudio.DynamicAtrio";
+
+/// The package this process runs in, if any (one WinRT call, at most once).
+fn package_name() -> Option<&'static str> {
+    static NAME: OnceLock<Option<String>> = OnceLock::new();
+    NAME.get_or_init(|| Package::Current().and_then(|p| p.Id()).and_then(|id| id.Name()).ok().map(|n| n.to_string())).as_deref()
+}
+
+/// True in the Microsoft Store build (a package identity that isn't the
+/// sparse one).
 pub fn packaged() -> bool {
-    static PACKAGED: OnceLock<bool> = OnceLock::new();
-    *PACKAGED.get_or_init(|| Package::Current().is_ok())
+    package_name().is_some_and(|n| n != SPARSE_NAME)
+}
+
+/// Any package identity, the Store's or the sparse one: what Windows asks of
+/// an app before it lets it listen to notifications.
+pub fn identity() -> bool {
+    package_name().is_some()
 }
 
 /// Set it (when `set` is Some), then read it, on a thread of its own, and

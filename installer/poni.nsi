@@ -13,7 +13,7 @@ Target amd64-unicode
 SetCompressor /SOLID lzma
 
 !define APPNAME "Dynamic Atrio"
-!define VERSION "0.8.0"
+!define VERSION "0.9.0"
 !define PUBLISHER "RA Studio"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DynamicAtrio"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -32,7 +32,7 @@ InstallDir "$LOCALAPPDATA\Programs\DynamicAtrio"
 InstallDirRegKey HKCU "Software\DynamicAtrio" "InstallDir"
 BrandingText "${APPNAME} ${VERSION}"
 
-VIProductVersion "0.8.0.0"
+VIProductVersion "0.9.0.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "FileDescription" "Instalador de Dynamic Atrio"
@@ -142,6 +142,8 @@ FunctionEnd
 
 Section "Uninstall"
   !insertmacro StopPoni
+  ; The notifications identity (tools/avisos-windows.ps1), if it was registered for this folder.
+  nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -Command "Get-AppxPackage RAStudio.DynamicAtrio | Remove-AppxPackage"'
   Delete "$INSTDIR\poni.exe"
   Delete "$INSTDIR\THIRD-PARTY-NOTICES.txt"
   Delete "$INSTDIR\Uninstall.exe"
