@@ -6,16 +6,23 @@
 //! runs), Start/Pause/Resume as the page's one primary action plus Reset and
 //! Skip, and today's completed sessions with the long-break cycle as dots.
 //!
+//! Dynamic Atrio: signed in to Atrio, a last line names the Diseños project
+//! the focus blocks go to; a click on it lists Diseños' projects in place of
+//! the timer. Every finished focus block is sent to Atrio (`isla_focus`), which
+//! adds it to that project's hours and to Diseños' Pomodoro history.
+//!
 //! The countdown repaints once per second through the app's wake timer; the
 //! only continuous animations here are a short ring "rewind" when the phase is
 //! reset, skipped or switched, and the segmented control's selection gliding.
 
 use crate::gfx::{ts, TextStyle, Weight};
 use crate::icons::Icon;
-use crate::state::{AppState, InlineAction, NoticeAction};
+use crate::commands::{Command, OyenzaCmd};
+use crate::state::{AgendaState, AppState, InlineAction, NoticeAction, OyenzaLink};
 use crate::ui::{wid, wid_n, PillStyle, Ui, PILL_GAP, PILL_REGULAR, PILL_SMALL};
 use poni_core::datetime::{fmt_clock, fmt_countdown, LocalDateTime};
 use poni_core::geom::{lerp, palette, Color, Point, Rect};
+use poni_core::isla_focus::{self, Block, Chosen};
 use poni_core::pomodoro::{Phase, PhaseEnded, RunState};
 use std::cell::Cell;
 
@@ -44,6 +51,13 @@ const SEG_GLIDE_S: f64 = 0.22;
 const RING_TWEEN_S: f64 = 0.45;
 /// When the page hasn't been drawn for this long, show the current state without tweening.
 const STALE_S: f64 = 1.0;
+/// The Diseños project line under the stats, and the gap above it.
+const PROJECT_H: f32 = 18.0;
+const PROJECT_GAP: f32 = 8.0;
+/// The project list: header height, row height, how far a wheel notch scrolls.
+const PICK_HEAD_H: f32 = 28.0;
+const PICK_ROW_H: f32 = 26.0;
+const PICK_WHEEL: f32 = 52.0;
 /// Keep this many days of focus statistics.
 const KEEP_STATS_DAYS: i64 = 366;
 
@@ -104,6 +118,32 @@ thread_local! {
     static SEG: Cell<SegTween> = const { Cell::new(SegTween::new()) };
     /// (end of the running phase, its wall-clock minute of the day) for "until HH:MM".
     static END_MINUTE: Cell<(f64, i64)> = const { Cell::new((f64::NAN, 0)) };
+    /// The Diseños project list: open, how far it is scrolled, and when the
+    /// page was last drawn (a page opened again starts on the timer).
+    static PICK: Cell<(bool, f32, f64)> = const { Cell::new((false, 0.0, f64::NEG_INFINITY)) };
+}
+
+/// Signed in to Atrio, and Diseños didn't say no: the project line shows and
+/// finished blocks are sent.
+fn disenos_on(st: &AppState) -> bool {
+    !crate::state::upstream_features()
+        && matches!(st.oyenza.link, OyenzaLink::Connected { .. })
+        && st.oyenza.focus_state != AgendaState::Unavailable
+}
+
+/// Ask Atrio for Diseños' projects unless it was asked within `LIST_GAP_S`
+/// (or `force`: the list was opened after a failure). Only when the page opens
+/// or the list does, never while it just stays on screen.
+fn ask_projects(st: &mut AppState, force: bool) {
+    let fresh = st.oyenza.focus_asked.is_some_and(|t| st.now - t < isla_focus::LIST_GAP_S);
+    if fresh && !force {
+        return;
+    }
+    st.oyenza.focus_asked = Some(st.now);
+    if st.oyenza.focus.is_none() {
+        st.oyenza.focus_state = AgendaState::Waiting;
+    }
+    st.cmd(Command::Oyenza(OyenzaCmd::FocusProjects));
 }
 
 fn ease_out_cubic(t: f32) -> f32 {
@@ -166,6 +206,21 @@ pub fn height(_st: &AppState) -> f32 {
 
 pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let now = st.now;
+    let linked = !crate::state::upstream_features() && matches!(st.oyenza.link, OyenzaLink::Connected { .. });
+    let (mut picking, scroll, last) = PICK.with(Cell::get);
+    let opened = now - last > STALE_S;
+    if opened {
+        picking = false;
+        if linked {
+            ask_projects(st, false);
+        }
+    }
+    PICK.with(|c| c.set((picking && linked, if picking { scroll } else { 0.0 }, now)));
+    if picking && linked {
+        draw_picker(ui, st, area);
+        return;
+    }
+
     let phase = st.pomodoro.phase;
     let color = phase_color(phase);
     let running = st.pomodoro.is_running();
@@ -200,7 +255,8 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     // ---- Controls column, centred on the ring.
     let x0 = rc.x + RING_R + RING_W / 2.0 + COLUMN_GAP;
     let col_w = (area.right() - x0).max(0.0);
-    let col_h = CHIP_H + ROW_GAP + BUTTON_H + ROW_GAP + STATS_H;
+    let project_line = disenos_on(st);
+    let col_h = CHIP_H + ROW_GAP + BUTTON_H + ROW_GAP + STATS_H + if project_line { PROJECT_GAP + PROJECT_H } else { 0.0 };
     let chips_y = (rc.y - col_h / 2.0).round();
     let buttons_y = chips_y + CHIP_H + ROW_GAP;
     let stats_y = buttons_y + BUTTON_H + ROW_GAP;
@@ -253,6 +309,131 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     }
 
     draw_stats(ui, st, Rect::new(x0, stats_y, col_w, STATS_H));
+    if project_line {
+        draw_project_line(ui, st, Rect::new(x0, stats_y + STATS_H + PROJECT_GAP, col_w, PROJECT_H));
+    }
+}
+
+/// "Proyecto: <name>" (or "Elegir proyecto de Diseños"); a click opens the list.
+fn draw_project_line(ui: &mut Ui, st: &mut AppState, r: Rect) {
+    let (text, chosen) = match &st.store.focus_project {
+        Some(p) => (format!("Proyecto: {}", p.name), true),
+        None => ("Elegir proyecto de Diseños".to_string(), false),
+    };
+    let style = TextStyle::footnote().weight(Weight::Semibold);
+    let isz = 13.0;
+    let tw = ui.c.measure(&text, &style, (r.w - isz - 6.0).max(1.0)).0;
+    let hit = Rect::new(r.x - 4.0, r.y - 2.0, (isz + 6.0 + tw + 8.0).min(r.w + 4.0), r.h + 4.0);
+    let resp = ui.button(wid("focus.project"), hit);
+    if resp.hovered || resp.pressed {
+        ui.c.fill_rrect(hit, hit.h / 2.0, Color::white(if resp.pressed { 0.10 } else { 0.06 }));
+    }
+    let c = if resp.hovered || chosen { palette::TEXT } else { palette::TEXT_DIM };
+    ui.c.icon(Icon::Folder, Rect::new(r.x, r.center().y - isz / 2.0, isz, isz), if chosen { palette::ORANGE } else { palette::TEXT_DIM });
+    ui.c.text(&text, Rect::new(r.x + isz + 6.0, r.y, (r.w - isz - 6.0).max(0.0), r.h), &style.color(c));
+    if resp.clicked {
+        let failed = st.oyenza.focus_state == AgendaState::Failed;
+        ask_projects(st, failed);
+        PICK.with(|p| p.set((true, 0.0, st.now)));
+    }
+}
+
+/// Diseños' projects in place of the timer: "Sin proyecto" first, the chosen
+/// one ticked; a click picks and goes back to the timer.
+fn draw_picker(ui: &mut Ui, st: &mut AppState, area: Rect) {
+    let head = Rect::new(area.x, area.y, area.w, PICK_HEAD_H);
+    let done_w = ui.pill_width("Listo", false, true);
+    let done_r = Rect::new(head.right() - done_w, head.y + (PICK_HEAD_H - PILL_SMALL) / 2.0, done_w, PILL_SMALL);
+    let title = TextStyle::body().weight(Weight::Semibold).color(palette::TEXT);
+    ui.c.text("Proyecto de Diseños", Rect::new(head.x, head.y, (done_r.x - head.x - 8.0).max(0.0), head.h), &title);
+    let mut close = ui.pill(wid("focus.pick.done"), done_r, "Listo", None, PillStyle::Neutral).clicked;
+
+    let list = Rect::new(area.x, head.bottom() + 4.0, area.w, (area.bottom() - head.bottom() - 4.0).max(0.0));
+    let projects: Vec<isla_focus::Project> = st.oyenza.focus.as_ref().map(|f| f.projects.clone()).unwrap_or_default();
+    let dim = TextStyle::footnote().color(palette::TEXT_DIM);
+    if projects.is_empty() {
+        let line = match st.oyenza.focus_state {
+            AgendaState::Waiting => "Leyendo los proyectos de Diseños",
+            AgendaState::Failed => "No se pudieron leer los proyectos. Revisa la conexión",
+            _ => "Diseños no tiene proyectos activos",
+        };
+        ui.c.text(line, Rect::new(list.x, list.y, list.w, PICK_ROW_H), &dim);
+    }
+
+    // "Sin proyecto", then each project; a chosen one Diseños no longer lists stays as a row.
+    let chosen = st.store.focus_project.clone();
+    let mut rows: Vec<(Option<Chosen>, String, Option<String>)> = Vec::with_capacity(projects.len() + 2);
+    if !projects.is_empty() || chosen.is_some() {
+        rows.push((None, "Sin proyecto".to_string(), Some("tiempo libre".to_string())));
+    }
+    if let Some(c) = &chosen {
+        if !projects.iter().any(|p| p.id == c.id) {
+            rows.push((Some(c.clone()), c.name.clone(), Some("ya no está en Diseños".to_string())));
+        }
+    }
+    for p in &projects {
+        rows.push((Some(Chosen { id: p.id.clone(), name: p.name.clone() }), p.name.clone(), p.client.clone()));
+    }
+
+    let top_y = if projects.is_empty() { list.y + PICK_ROW_H } else { list.y };
+    let view = Rect::new(list.x, top_y, list.w, (list.bottom() - top_y).max(0.0));
+    let total = rows.len() as f32 * PICK_ROW_H;
+    let max = (total - view.h).max(0.0);
+    let (open, mut scroll, last) = PICK.with(Cell::get);
+    scroll = (scroll - ui.wheel_in(view) * PICK_WHEEL).clamp(0.0, max);
+    PICK.with(|c| c.set((open, scroll, last)));
+
+    let name_st = TextStyle::body();
+    let isz = 14.0;
+    let mut picked: Option<Option<Chosen>> = None;
+    ui.c.clip(view);
+    for (i, (value, name, note)) in rows.iter().enumerate() {
+        let y = view.y + i as f32 * PICK_ROW_H - scroll;
+        if y + PICK_ROW_H < view.y || y > view.bottom() {
+            continue;
+        }
+        let r = Rect::new(view.x, y, view.w, PICK_ROW_H);
+        let selected = match (value, &chosen) {
+            (None, None) => true,
+            (Some(v), Some(c)) => v.id == c.id,
+            _ => false,
+        };
+        // Rows half outside the list don't take clicks (the list's edge cuts them).
+        let resp = if y >= view.y - 1.0 && y + PICK_ROW_H <= view.bottom() + 1.0 { Some(ui.button(wid_n("focus.pick.row", i as u64), r)) } else { None };
+        if let Some(resp) = &resp {
+            if resp.hovered || resp.pressed {
+                ui.c.fill_rrect(r, 8.0, Color::white(if resp.pressed { 0.10 } else { 0.06 }));
+            }
+            if resp.clicked {
+                picked = Some(value.clone());
+            }
+        }
+        let x = r.x + 8.0;
+        if selected {
+            ui.c.icon(Icon::Check, Rect::new(x, r.center().y - isz / 2.0, isz, isz), palette::ORANGE);
+        }
+        let tx = x + isz + 8.0;
+        let room = (r.right() - tx - 8.0).max(0.0);
+        let nw = ui.c.measure(name, &name_st, room).0.min(room);
+        ui.c.text(name, Rect::new(tx, r.y, nw + 2.0, r.h), &name_st.color(if selected { palette::TEXT } else { palette::TEXT_DIM }));
+        if let Some(note) = note {
+            let nx = tx + nw + 10.0;
+            if nx + 24.0 < r.right() {
+                ui.c.text(note, Rect::new(nx, r.y, r.right() - nx - 8.0, r.h), &dim);
+            }
+        }
+    }
+    ui.c.unclip();
+
+    if let Some(value) = picked {
+        st.store.focus_project = value;
+        st.save();
+        close = true;
+    }
+    if close {
+        PICK.with(|c| c.set((false, 0.0, st.now)));
+        ui.request_anim();
+    }
 }
 
 /// Wall-clock time when the running phase ends ("13:20" / "1:20 PM"). The
@@ -368,7 +549,7 @@ fn draw_stats(ui: &mut Ui, st: &AppState, r: Rect) {
     let text = match n {
         0 => "Aún no hay sesiones de enfoque hoy".to_string(),
         1 => "1 sesión de enfoque hoy".to_string(),
-        n => format!("{n} focus sessions today"),
+        n => format!("{n} sesiones de enfoque hoy"),
     };
     ui.c.text(&text, Rect::new(x, r.y, (r.right() - x).max(0.0), r.h), &TextStyle::footnote().color(palette::TEXT_DIM));
 }
@@ -388,7 +569,7 @@ fn sessions_text(n: u32) -> String {
     if n == 1 {
         "1 sesión".to_string()
     } else {
-        format!("{n} sessions")
+        format!("{n} sesiones")
     }
 }
 
@@ -401,6 +582,13 @@ pub fn on_phase_ended(st: &mut AppState, e: PhaseEnded) {
         let cutoff = st.local.add_days(-KEEP_STATS_DAYS).day_key();
         st.store.focus_sessions.retain(|k, _| k.as_str() >= cutoff.as_str());
         st.save();
+        // To Diseños: the block that just ended, under the chosen project (or as free time).
+        if disenos_on(st) {
+            let secs = st.pomodoro.cfg.focus_min.max(1).saturating_mul(60);
+            let salt = (st.now.fract() * 65536.0) as u32 ^ st.store.focus_sessions.values().sum::<u32>();
+            let block = Block::new(st.store.focus_project.clone(), st.unix * 1000, secs, salt);
+            st.cmd(Command::Oyenza(OyenzaCmd::FocusLog(block)));
+        }
     }
     let today = st.store.focus_sessions.get(&key).copied().unwrap_or(0);
     let minutes = (st.pomodoro.phase_duration(e.next) / 60.0).round() as u32;
@@ -409,7 +597,7 @@ pub fn on_phase_ended(st: &mut AppState, e: PhaseEnded) {
             Icon::Timer,
             palette::ORANGE,
             "Se acabó el descanso".to_string(),
-            if e.auto_started { format!("{minutes} min focus started") } else { "Clic para empezar el siguiente enfoque".to_string() },
+            if e.auto_started { format!("Empezó un enfoque de {minutes} min") } else { "Clic para empezar el siguiente enfoque".to_string() },
         ),
         Phase::ShortBreak | Phase::LongBreak => {
             let title = if e.next == Phase::LongBreak {
@@ -418,7 +606,11 @@ pub fn on_phase_ended(st: &mut AppState, e: PhaseEnded) {
                 format!("Enfoque completo: descanso de {minutes} min")
             };
             let action = if e.auto_started { "empezó el descanso" } else { "clic para empezar tu descanso" };
-            (Icon::Coffee, palette::GREEN, title, format!("{} today · {action}", sessions_text(today)))
+            let logged = match (&st.store.focus_project, disenos_on(st)) {
+                (Some(p), true) => format!(" · a {}", p.name),
+                _ => String::new(),
+            };
+            (Icon::Coffee, palette::GREEN, title, format!("{} hoy{logged} · {action}", sessions_text(today)))
         }
     };
     // When the next phase didn't start by itself, clicking the notice (or its

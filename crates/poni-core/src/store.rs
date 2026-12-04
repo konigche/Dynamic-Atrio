@@ -55,6 +55,9 @@ pub struct Store {
     /// at least once, so it reads the Record page's links: Screen recorder
     /// shows from then on. 1.0.0 never writes, and its Record would do nothing.
     pub recorder_island: bool,
+    /// Dynamic Atrio: the Diseños project the Focus page logs its time to
+    /// (`isla_focus`); None: no project.
+    pub focus_project: Option<crate::isla_focus::Chosen>,
 }
 
 impl Default for Store {
@@ -71,6 +74,7 @@ impl Default for Store {
             stocks: crate::stocks::Watchlist::default(),
             caffeine: crate::caffeine::Log::default(),
             recorder_island: false,
+            focus_project: None,
         }
     }
 }
