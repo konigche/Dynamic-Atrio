@@ -41,6 +41,7 @@ use crate::events::{AppEvent, EventSink, OyenzaEvent};
 use crate::services::http::{Client, FetchError, Method, MtaGuard, Response};
 use poni_core::agenda;
 use poni_core::health::HealthSnapshot;
+use poni_core::isla_focus::{self, Block, Sent};
 use poni_core::oyenza::{self, Claim, Link};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -198,6 +199,11 @@ struct Worker {
     revoke: Option<String>,
     next_revoke: Instant,
     was_in_use: bool,
+    /// Dynamic Atrio: focus blocks waiting to reach Diseños (in memory only),
+    /// the next try, and how many tries failed in a row.
+    focus_queue: VecDeque<Block>,
+    next_focus_send: Instant,
+    focus_fails: u32,
 }
 
 fn worker_main(shared: Arc<Shared>, sink: EventSink) {
@@ -229,6 +235,9 @@ fn worker_main(shared: Arc<Shared>, sink: EventSink) {
         revoke: None,
         next_revoke: now,
         was_in_use: true,
+        focus_queue: VecDeque::new(),
+        next_focus_send: now,
+        focus_fails: 0,
     };
     w.restore();
     loop {
@@ -331,6 +340,10 @@ impl Worker {
             if a.today {
                 consider(self.next_day);
             }
+            // Focus blocks waiting for Atrio: only while some wait.
+            if !self.focus_queue.is_empty() {
+                consider(self.next_focus_send);
+            }
         }
         if self.revoke.is_some() && a.in_use {
             consider(self.next_revoke);
@@ -372,6 +385,16 @@ impl Worker {
                     self.health_page = true;
                 }
             }
+            OyenzaCmd::FocusProjects => self.get_focus(),
+            OyenzaCmd::FocusLog(block) => {
+                if self.link.is_some() {
+                    if self.focus_queue.len() >= isla_focus::MAX_WAITING {
+                        self.focus_queue.pop_front();
+                    }
+                    self.focus_queue.push_back(block);
+                    self.next_focus_send = Instant::now();
+                }
+            }
             OyenzaCmd::CheckPro => {
                 let now = Instant::now();
                 if self.link.is_some() && self.pro_asked.is_none_or(|t| now - t >= REFRESH_GAP) {
@@ -408,6 +431,9 @@ impl Worker {
         }
         if self.link.is_some() && a.in_use && a.today && Instant::now() >= self.next_day {
             self.poll_day();
+        }
+        if self.link.is_some() && a.in_use && !self.focus_queue.is_empty() && Instant::now() >= self.next_focus_send {
+            self.send_focus();
         }
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();
@@ -542,6 +568,8 @@ impl Worker {
         self.health_said = None;
         self.day_asked = None;
         self.fails = 0;
+        self.focus_queue.clear();
+        self.focus_fails = 0;
         if let Err(e) = crate::services::secret::delete(&crate::paths::oyenza_link_path()) {
             crate::pwarn!("oyenza: cannot remove the saved sign-in ({e})");
         }
@@ -717,6 +745,59 @@ impl Worker {
             Err(e) => {
                 self.next_day = self.failed("day for Today", e.to_string(), None);
                 self.send(OyenzaEvent::DayFailed);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Focus with Diseños
+
+    /// Diseños' projects for the Focus page (asked when it opens).
+    fn get_focus(&mut self) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        match self.call(Method::Get, &isla_focus::list_url(), Some(&key), None, TIMEOUT) {
+            Ok(r) if r.status == 200 => match isla_focus::parse(&r.body) {
+                Some(info) => self.send(OyenzaEvent::Focus(info)),
+                None => self.send(OyenzaEvent::FocusFailed),
+            },
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            Ok(r) if r.status == 403 || r.status == 404 => self.send(OyenzaEvent::FocusUnavailable),
+            Ok(r) => {
+                crate::pwarn!("atrio: Diseños projects not read (HTTP {})", r.status);
+                self.send(OyenzaEvent::FocusFailed);
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: Diseños projects not read ({e})");
+                self.send(OyenzaEvent::FocusFailed);
+            }
+        }
+    }
+
+    /// The waiting focus blocks, oldest first, until one can't go now.
+    fn send_focus(&mut self) {
+        while let Some(block) = self.focus_queue.front().cloned() {
+            let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+            let status = match self.call(Method::Post, &isla_focus::log_url(), Some(&key), Some(&block.body()), TIMEOUT) {
+                Ok(r) if r.status == 401 => return self.signed_out_by_server(),
+                Ok(r) => Some(r.status),
+                Err(_) => None,
+            };
+            match status.map(isla_focus::sent) {
+                Some(Sent::Done) => {
+                    self.focus_queue.pop_front();
+                    self.focus_fails = 0;
+                    crate::pinfo!("atrio: a focus block reached Diseños");
+                }
+                Some(Sent::Refused) => {
+                    self.focus_queue.pop_front();
+                    crate::pwarn!("atrio: Diseños refused a focus block (HTTP {})", status.unwrap_or(0));
+                }
+                Some(Sent::Retry) | None => {
+                    let wait = isla_focus::retry_after_s(self.focus_fails);
+                    self.focus_fails = self.focus_fails.saturating_add(1);
+                    self.next_focus_send = Instant::now() + Duration::from_secs(wait);
+                    crate::pwarn!("atrio: focus block kept; next try in {wait} s");
+                    return;
+                }
             }
         }
     }

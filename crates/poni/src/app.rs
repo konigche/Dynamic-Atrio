@@ -2135,6 +2135,17 @@ impl App {
             }
             OyenzaEvent::DayFailed => self.st.oyenza.agenda_state = crate::state::AgendaState::Failed,
             OyenzaEvent::Pro(pro) => self.st.oyenza.pro = Some(pro),
+            OyenzaEvent::Focus(info) => {
+                // A chosen project gone from Diseños stays chosen: the block then logs as
+                // manual time under its name, and the picker shows it until changed.
+                self.st.oyenza.focus = Some(info);
+                self.st.oyenza.focus_state = crate::state::AgendaState::Ready;
+            }
+            OyenzaEvent::FocusUnavailable => {
+                self.st.oyenza.focus = None;
+                self.st.oyenza.focus_state = crate::state::AgendaState::Unavailable;
+            }
+            OyenzaEvent::FocusFailed => self.st.oyenza.focus_state = crate::state::AgendaState::Failed,
             // Steps asked for before Health was switched off stay out.
             OyenzaEvent::Health(next) if self.st.health_on() => {
                 if let Some(steps) = self.st.take_health(next) {

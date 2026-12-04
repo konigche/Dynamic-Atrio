@@ -532,6 +532,13 @@ pub struct OyenzaState {
     /// Whether the account has Studio Pro, as the server last said (None:
     /// not asked yet). Signing out forgets it with the rest.
     pub pro: Option<bool>,
+    /// Dynamic Atrio: Diseños' projects for the Focus page (memory only),
+    /// where asking stands (same states as the day), and when it was last
+    /// asked (mono seconds), so opening the page asks at most every
+    /// `isla_focus::LIST_GAP_S`.
+    pub focus: Option<poni_core::isla_focus::Info>,
+    pub focus_state: AgendaState,
+    pub focus_asked: Option<f64>,
 }
 
 

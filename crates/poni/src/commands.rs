@@ -69,6 +69,11 @@ pub enum OyenzaCmd {
     /// A Pro add-on's page, or Add-ons, opened: whether the account has
     /// Studio Pro, now (unless just asked).
     CheckPro,
+    /// Dynamic Atrio: the Focus page opened: Diseños' projects, now.
+    FocusProjects,
+    /// Dynamic Atrio: a focus block ended: log it to Diseños (kept and tried
+    /// again while Atrio can't be reached).
+    FocusLog(poni_core::isla_focus::Block),
 }
 
 /// Requests for Notifications (`services::notifications`).

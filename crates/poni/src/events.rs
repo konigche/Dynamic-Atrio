@@ -121,6 +121,12 @@ pub enum OyenzaEvent {
     NoteFailed { text: String, code: String },
     Undone,
     UndoFailed(String),
+    /// Dynamic Atrio: Diseños' projects for the Focus page.
+    Focus(poni_core::isla_focus::Info),
+    /// Diseños isn't there for this account (no permission, or switched off).
+    FocusUnavailable,
+    /// The projects couldn't be read just now.
+    FocusFailed,
     /// Signed out: from the tray, or by the server (disconnected in oyenza.app).
     Disconnected { by_server: bool },
 }
