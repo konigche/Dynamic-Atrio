@@ -211,6 +211,8 @@ pub enum AppEvent {
     Oyenza(OyenzaEvent),
     /// Dynamic Atrio: 3ds Max's renders and work time (`services::max`).
     Max(crate::services::max::MaxEvent),
+    /// Dynamic Atrio: a Shelf file on its way to Atrio's Biblioteca (`services::upload`).
+    Upload(crate::services::upload::UploadEvent),
     /// Where an add-on's files stand (`services::addons`).
     Addon { id: &'static str, status: poni_core::addons::Status },
     /// What the update file said (`services::update`).

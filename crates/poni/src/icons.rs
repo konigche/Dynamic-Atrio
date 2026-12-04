@@ -102,6 +102,8 @@ pub enum Icon {
     Camera,
     /// Dynamic Atrio: a clapperboard, for 3ds Max's renders.
     Clapper,
+    /// Dynamic Atrio: an arrow up out of a tray, a file to Atrio's Biblioteca.
+    Upload,
     Mic,
     /// The Notifications tab: a bell.
     Bell,
@@ -353,6 +355,7 @@ pub fn parts(icon: Icon) -> &'static [Part] {
         Clapper => p![s("M4 10h16a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"), s("M3.3 9.6l-.5-2.1a1 1 0 0 1 .74-1.2l14.6-3.5a1 1 0 0 1 1.2.74l.5 2.1z"), s("M7.6 5.3l2.4 3.4"), s("M12.5 4.1l2.4 3.4")],
         Mic => p![s("M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0z"), s("M5.5 11a6.5 6.5 0 0 0 13 0"), s("M12 17.5V21")],
         Download => p![s("M12 4v10.5"), s("M7.5 10L12 14.5 16.5 10"), s("M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16")],
+        Upload => p![s("M12 14.5V4"), s("M7.5 8.5L12 4 16.5 8.5"), s("M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16")],
         Stocks => p![s("M3.5 17.5l5.5-5.5 4 4 7.5-7.5"), s("M15 8.5h5.5V14")],
         Search => p![s("M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0"), s("M15 15l4.5 4.5")],
         Bell => p![s("M6 11a6 6 0 0 1 12 0v4.2l1.6 2.3H4.4L6 15.2z"), s("M10 20.3a2.2 2.2 0 0 0 4 0")],
@@ -493,7 +496,7 @@ mod tests {
         Icon::Unlink, Icon::Gear,
         Icon::Gauge, Icon::App, Icon::Windows, Icon::Addons, Icon::Moon, Icon::Stop, Icon::Script, Icon::Record, Icon::Download,
         Icon::Stocks, Icon::Search,
-        Icon::Recorder, Icon::Screen, Icon::AppWindow, Icon::Area, Icon::Camera, Icon::Clapper, Icon::Mic, Icon::Bell, Icon::Notes, Icon::Message,
+        Icon::Recorder, Icon::Screen, Icon::AppWindow, Icon::Area, Icon::Camera, Icon::Clapper, Icon::Upload, Icon::Mic, Icon::Bell, Icon::Notes, Icon::Message,
         Icon::Ai, Icon::OpenAi, Icon::Claude, Icon::OpenCode, Icon::Gemini, Icon::Antigravity, Icon::Cursor, Icon::Copilot, Icon::Kimi, Icon::Zai,
         Icon::MiniMax, Icon::OpenRouter, Icon::Oyenza,
         Icon::Lock,

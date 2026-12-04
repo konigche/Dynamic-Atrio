@@ -987,6 +987,10 @@ pub struct AppState {
     /// Dynamic Atrio: 3ds Max's renders and hours (`services::max`), while
     /// its monitor is on.
     pub max: MaxState,
+    /// Dynamic Atrio: Shelf files sent to Atrio's Biblioteca this session, by
+    /// path (`services::upload`). Windows only (`upload_can`).
+    pub uploads: HashMap<String, poni_core::isla_upload::Up>,
+    pub upload_can: bool,
     /// Where each add-on stands, by id (every one in `poni_core::addons::ALL`).
     pub addons: BTreeMap<&'static str, AddonStatus>,
     /// New versions (`crate::updates`): what Settings, the menu and the
@@ -1094,6 +1098,8 @@ impl AppState {
             pair_server: None,
             oyenza: OyenzaState::default(),
             max: MaxState::default(),
+            uploads: HashMap::new(),
+            upload_can: false,
             addons: BTreeMap::new(),
             update: UpdateView::default(),
             prayer: PrayerState::default(),
@@ -1267,6 +1273,12 @@ impl AppState {
     /// The Meeting notes add-on is on: the Notes tab shows.
     /// Dynamic Atrio: the 3ds Max monitor is on (Windows): the Render tab
     /// shows and renders show on the closed island.
+    /// Dynamic Atrio: the Shelf offers "send to Biblioteca" for this file
+    /// (Windows, signed in to Atrio, an image or a video).
+    pub fn upload_offered(&self, path: &str) -> bool {
+        self.upload_can && matches!(self.oyenza.link, OyenzaLink::Connected { .. }) && poni_core::isla_upload::mime_of(path).is_some()
+    }
+
     pub fn max_on(&self) -> bool {
         cfg!(windows) && !upstream_features() && self.settings.max_monitor
     }

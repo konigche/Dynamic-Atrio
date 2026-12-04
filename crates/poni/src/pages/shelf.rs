@@ -116,6 +116,8 @@ enum Action {
     DragOut(String),
     Recheck(String),
     Remove(String),
+    /// Dynamic Atrio: to Atrio's Biblioteca.
+    Upload(String),
     Clear,
     Undo,
 }
@@ -268,6 +270,10 @@ fn apply(st: &mut AppState, l: &mut Local, items: &[ShelfItem], actions: Vec<Act
                 st.cmd(Command::DragOut(vec![p]));
             }
             Action::Recheck(p) => recheck(st, l, &p, now, 0.0),
+            Action::Upload(p) => {
+                st.uploads.insert(p.clone(), poni_core::isla_upload::Up::Sending(0.0));
+                st.cmd(Command::Oyenza(crate::commands::OyenzaCmd::Upload(p)));
+            }
             Action::Remove(p) => {
                 l.undo = Some((items.to_vec(), now));
                 if st.store.shelf.remove(&p) {
@@ -393,8 +399,24 @@ fn draw_items(
         ui.c.text(&display_name(&it.path), name_r, &TextStyle::footnote().weight(Weight::Medium).center());
         ui.c.set_alpha(tile_a);
         let cap_r = Rect::new(name_r.x, name_r.bottom(), name_r.w, 14.0);
+        let upload = st.uploads.get(&it.path);
         if missing {
             ui.c.text("No está", cap_r, &TextStyle::caption().weight(Weight::Medium).color(palette::TEXT_DIM).center());
+        } else if let Some(up) = upload {
+            // Dynamic Atrio: on its way to (or in) Atrio's Biblioteca.
+            use poni_core::isla_upload::Up;
+            let color = match up {
+                Up::Sending(_) => palette::TEXT_DIM,
+                Up::Done => palette::GREEN,
+                Up::Failed(_) => palette::RED,
+            };
+            ui.c.text(&poni_core::isla_upload::caption(up), cap_r, &TextStyle::caption().weight(Weight::Medium).color(color).center());
+            if let Up::Sending(f) = up {
+                // A thin bar along the thumbnail's foot; it moves only when a percent arrives.
+                let track = Rect::new(thumb.x + 8.0, thumb.bottom() - 7.0, thumb.w - 16.0, 3.0);
+                ui.c.fill_rrect(track, 1.5, Color::white(0.18));
+                ui.c.fill_rrect(Rect::new(track.x, track.y, (track.w * f.clamp(0.02, 1.0)).max(3.0), track.h), 1.5, st.accent);
+            }
         } else {
             ui.c.text(&caption(&it.path, kind), cap_r, &TextStyle::caption().color(palette::TEXT_FAINT).center());
         }
@@ -415,6 +437,26 @@ fn draw_items(
             ui.c.icon(Icon::Close, Rect::from_center(c, 10.0, 10.0), palette::TEXT);
             if cr.clicked {
                 actions.push(Action::Remove(it.path.clone()));
+            }
+        }
+        // Dynamic Atrio: send to Atrio's Biblioteca, on the other corner
+        // (images and videos, signed in, not on its way already).
+        let sending = matches!(upload, Some(poni_core::isla_upload::Up::Sending(_)));
+        if hot && !missing && !sending && st.upload_offered(&it.path) {
+            let c = Point::new(thumb.x + 2.0, thumb.y + 2.0);
+            let ur = ui.button(wid_n("shelf.upload", wid(&k)), intersect(Rect::from_center(c, 22.0, 22.0), row));
+            let fill = if ur.pressed {
+                Color::white(0.42)
+            } else if ur.hovered {
+                Color::white(0.34)
+            } else {
+                Color::white(0.24)
+            };
+            ui.c.fill_circle(c, 11.0, palette::ISLAND);
+            ui.c.fill_circle(c, 9.0, fill);
+            ui.c.icon(Icon::Upload, Rect::from_center(c, 11.0, 11.0), palette::TEXT);
+            if ur.clicked {
+                actions.push(Action::Upload(it.path.clone()));
             }
         }
         ui.c.set_alpha(base);
