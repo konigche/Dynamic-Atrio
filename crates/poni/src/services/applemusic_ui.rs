@@ -334,7 +334,9 @@ mod tests {
     #[ignore = "needs the stand-in Apple Music window (tools/fake-apple-music.cs, run by CI)"]
     fn presses_apple_musics_own_controls() {
         let log = std::env::var("PONI_FAKE_AM_LOG").expect("PONI_FAKE_AM_LOG names the stand-in's log");
-        wait_for(&log, "ready");
+        // The stand-in starts with this test's build: a cold WPF start on a
+        // busy runner can take longer than a control's answer.
+        wait_within(&log, "ready", Duration::from_secs(60));
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let mut ui = AppleMusicUi::default();
         let before = private_bytes();
@@ -376,7 +378,11 @@ mod tests {
     }
 
     fn wait_for(log: &str, line: &str) {
-        let until = Instant::now() + Duration::from_secs(15);
+        wait_within(log, line, Duration::from_secs(15));
+    }
+
+    fn wait_within(log: &str, line: &str, within: Duration) {
+        let until = Instant::now() + within;
         loop {
             let text = std::fs::read_to_string(log).unwrap_or_default();
             if text.lines().any(|l| l.trim() == line) {

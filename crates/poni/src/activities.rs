@@ -200,6 +200,11 @@ pub fn current_activity(st: &AppState) -> Option<Activity> {
     if st.game.active {
         return Some(Activity::Game);
     }
+    // Dynamic Atrio: a render in trouble takes the island from music and the
+    // timer: it needs a look now.
+    if render_live(st).is_some_and(|j| j.trouble()) {
+        return Some(Activity::Render);
+    }
     let media = st.settings.show_media_activity
         && st.media.as_ref().is_some_and(|m| m.is_playing() || media_grace_end(st).is_some_and(|end| st.now < end));
     let timer = st.pomodoro.is_active();
@@ -207,9 +212,6 @@ pub fn current_activity(st: &AppState) -> Option<Activity> {
         (true, true) => Some(Activity::MediaTimer),
         (true, false) => Some(Activity::Media),
         (false, true) => Some(Activity::Timer),
-        // Dynamic Atrio: a render in trouble takes the island from music and
-        // the timer: it needs a look now.
-        _ if render_live(st).is_some_and(|j| j.trouble()) => Some(Activity::Render),
         // Downloads and renders under way come last: they run for minutes
         // and their pages have the details, so music and the timer keep the
         // island; they show while nothing else is live.
