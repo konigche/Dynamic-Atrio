@@ -11,3 +11,7 @@ crates/poni-core/tests/fixtures/ytdlp/** -text
 # Windows PowerShell 5.1 reads its accents right.
 tools/avisos-windows.ps1 -text
 tools/activar-avisos.cmd -text
+# The signed notifications package and its certificate (installer/sparse, docs/avisos-windows.md):
+# byte for byte, a signature breaks on any change.
+installer/sparse/*.msix binary
+installer/sparse/*.cer binary

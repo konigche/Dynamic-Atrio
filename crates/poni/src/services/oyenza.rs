@@ -187,6 +187,9 @@ struct Pending {
     until: Instant,
     next_ask: Instant,
     every: Duration,
+    /// Dynamic Atrio: from the installer (no code on screen): a refusal is
+    /// only logged, and the island offers its own Conectar as usual.
+    quiet: bool,
 }
 
 struct Worker {
@@ -392,6 +395,25 @@ impl Worker {
             self.send(OyenzaEvent::Restored { account: l.account.clone() });
         }
         self.revoke = crate::services::secret::load(&crate::paths::oyenza_revoke_path()).filter(|k| oyenza::key_ok(k));
+        self.take_installer_sign_in();
+    }
+
+    /// Dynamic Atrio: an installer downloaded from Atrio carries a one-time
+    /// sign-in in its file name (installer/poni.nsi writes the name down):
+    /// taken once, right away, unless this PC is signed in already.
+    fn take_installer_sign_in(&mut self) {
+        let file = crate::paths::installer_name_path();
+        let Ok(name) = std::fs::read_to_string(&file) else { return };
+        let _ = std::fs::remove_file(&file);
+        let Some(device_code) = oyenza::installer_code(&name) else { return };
+        if self.link.is_some() {
+            crate::pinfo!("oyenza: signed in already; the installer's sign-in stays unused");
+            return;
+        }
+        crate::pinfo!("oyenza: taking the installer's sign-in");
+        let now = Instant::now();
+        // Atrio answers at once: it was approved when it was downloaded.
+        self.pending = Some(Pending { device_code, until: now + Duration::from_secs(120), next_ask: now, every: Duration::from_secs(5), quiet: true });
     }
 
     /// When the worker next has something to do on its own.
@@ -568,8 +590,9 @@ impl Worker {
     fn due(&mut self, a: Activity) {
         let now = Instant::now();
         if self.pending.as_ref().is_some_and(|p| now >= p.until) {
-            self.pending = None;
-            self.send(OyenzaEvent::ConnectFailed("expired".into()));
+            if !self.pending.take().is_some_and(|p| p.quiet) {
+                self.send(OyenzaEvent::ConnectFailed("expired".into()));
+            }
         } else if self.pending.as_ref().is_some_and(|p| now >= p.next_ask) {
             self.ask_for_key();
         }
@@ -766,7 +789,13 @@ impl Worker {
                     let now = Instant::now();
                     let every = Duration::from_secs(s.interval.clamp(2, 30));
                     self.pending =
-                        Some(Pending { device_code: s.device_code, until: now + Duration::from_secs(s.expires_in.clamp(30, 1800)), next_ask: now + every, every });
+                        Some(Pending {
+                        device_code: s.device_code,
+                        until: now + Duration::from_secs(s.expires_in.clamp(30, 1800)),
+                        next_ask: now + every,
+                        every,
+                        quiet: false,
+                    });
                     crate::pinfo!("oyenza: showing a sign-in code");
                     self.send(OyenzaEvent::Connecting { code: s.user_code, url: s.verify_url_complete, expires_in_s: s.expires_in });
                 }
@@ -783,8 +812,8 @@ impl Worker {
     }
 
     fn ask_for_key(&mut self) {
-        let Some(device_code) = self.pending.as_ref().map(|p| p.device_code.clone()) else { return };
-        let body = oyenza::token_body(&device_code);
+        let Some((device_code, quiet)) = self.pending.as_ref().map(|p| (p.device_code.clone(), p.quiet)) else { return };
+        let body = oyenza::token_body(&device_code, &oyenza::pc_name(&computer_name()));
         let answer = self.call(Method::Post, &oyenza::token_url(), None, Some(&body), TIMEOUT);
         let now = Instant::now();
         let claim = match &answer {
@@ -815,6 +844,10 @@ impl Worker {
             }
             Some(Claim::Waiting) => self.ask_again(now, false),
             Some(Claim::SlowDown) => self.ask_again(now, true),
+            Some(Claim::Expired | Claim::Invalid | Claim::Denied) if quiet => {
+                self.pending = None;
+                crate::pinfo!("oyenza: the installer's sign-in was used already or ran out");
+            }
             Some(Claim::Expired | Claim::Invalid) => {
                 self.pending = None;
                 self.send(OyenzaEvent::ConnectFailed("expired".into()));

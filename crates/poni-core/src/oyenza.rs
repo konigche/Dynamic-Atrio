@@ -163,8 +163,19 @@ pub fn start_body(pc_name: &str, version: &str, platform: &str) -> String {
 /// The system this app runs on, as the sign-in names it.
 pub const PLATFORM: &str = if cfg!(target_os = "macos") { "macos" } else { "windows" };
 
-pub fn token_body(device_code: &str) -> String {
-    serde_json::json!({ "deviceCode": device_code }).to_string()
+/// Asks for the key; `name` names the PC when the sign-in came with an
+/// installer (Atrio didn't know the PC yet), and is ignored otherwise.
+pub fn token_body(device_code: &str, name: &str) -> String {
+    serde_json::json!({ "deviceCode": device_code, "name": name }).to_string()
+}
+
+/// Dynamic Atrio: the one-time sign-in an installer downloaded from Atrio
+/// carries in its file name (`Dynamic-Atrio-Setup-0.11.0_isd_<43>.exe`, a
+/// browser may add " (1)"), as the device code to take; none otherwise.
+pub fn installer_code(file_name: &str) -> Option<String> {
+    let at = file_name.find("isd_")?;
+    let code: String = file_name[at + 4..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+    (code.len() == 43).then(|| format!("isd_{code}"))
 }
 
 pub fn note_body(text: &str, tz: &str) -> String {
@@ -923,6 +934,18 @@ pub fn unseen(shown: &mut Vec<String>, arrived: &[Arrival]) -> Vec<Arrival> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn an_installer_from_atrio_carries_its_sign_in() {
+        let code = "aB3_-x".repeat(7) + "Q"; // 43 base64url characters
+        let want = Some(format!("isd_{code}"));
+        assert_eq!(super::installer_code(&format!("Dynamic-Atrio-Setup-0.11.0_isd_{code}.exe")), want);
+        assert_eq!(super::installer_code(&format!("Dynamic-Atrio-Setup-0.11.0_isd_{code} (1).exe")), want);
+        assert_eq!(super::installer_code("Dynamic-Atrio-Setup-0.11.0.exe"), None);
+        assert_eq!(super::installer_code("Dynamic-Atrio-Setup_isd_short.exe"), None);
+        assert_eq!(super::installer_code(&format!("x_isd_{code}Z.exe")), None);
+        assert_eq!(super::token_body("isd_a", "ESTUDIO"), r#"{"deviceCode":"isd_a","name":"ESTUDIO"}"#);
+    }
 
     #[test]
     fn pro_answers() {

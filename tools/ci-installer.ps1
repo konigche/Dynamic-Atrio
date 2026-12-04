@@ -86,8 +86,12 @@ if ($Previous) {
     Set-Content -Path $marker -Value "settings and data must survive the upgrade"
 }
 
-# 2. The new installer, page by page.
-$p = Start-Process -FilePath $Setup -PassThru
+# 2. The new installer, page by page, named the way Atrio names a download (a one-time sign-in in the name; a
+#    made-up one here, which Atrio refuses).
+$fakeSignIn = "isd_" + ("Ci0-_" * 8) + "abc"
+$named = Join-Path (Split-Path -Parent (Resolve-Path $Setup)) "Dynamic-Atrio-Setup-${Version}_$fakeSignIn.exe"
+Copy-Item $Setup $named -Force
+$p = Start-Process -FilePath $named -PassThru
 $h = [IntPtr]::Zero
 WaitFor { $p.Refresh(); if ($p.HasExited) { return $true }; $script:h = $p.MainWindowHandle; $script:h -ne [IntPtr]::Zero } 30 | Out-Null
 $shown = $h -ne [IntPtr]::Zero
@@ -103,7 +107,9 @@ if ($shown) {
     WindowShot "1-welcome" $h
     ClickNext $h; Start-Sleep -Seconds 2
     WindowShot "2-components" $h
-    ClickNext $h; Start-Sleep -Seconds 8  # installs, then moves on to the finish page by itself
+    ClickNext $h  # installs, registers the notifications identity, then moves on to the finish page by itself
+    WaitFor { $null -ne (Get-AppxPackage -Name "RAStudio.DynamicAtrio" -ErrorAction SilentlyContinue) } 90 | Out-Null
+    Start-Sleep -Seconds 5
     WindowShot "3-finish" $h
     ClickNext $h  # Finish, with "Abrir Dynamic Atrio ahora" ticked
     $walked = WaitFor { $p.HasExited } 30
@@ -111,7 +117,7 @@ if ($shown) {
 if (-not $walked) {
     # The pages didn't take the keys: finish the same upgrade silently so the checks below still run.
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
-    Start-Process -FilePath $Setup -ArgumentList "/S" -Wait
+    Start-Process -FilePath $named -ArgumentList "/S" -Wait
 }
 Check "walked through the installer pages" $walked "otherwise installed with /S"
 
@@ -128,6 +134,16 @@ Check "poni.exe version" ($vi.ProductVersion -eq $Version) "$($vi.ProductVersion
 $notices = Join-Path $installDir "THIRD-PARTY-NOTICES.txt"
 Check "license notices installed" (Test-Path $notices) $notices
 if ($Previous) { Check "data kept through the upgrade" (Test-Path $marker) $marker }
+# Windows' notifications (docs/avisos-windows.md): the section is on by default on the pages, left out by /S.
+$identity = Get-AppxPackage -Name "RAStudio.DynamicAtrio" -ErrorAction SilentlyContinue
+if ($walked) {
+    Check "notifications identity registered" ($null -ne $identity) "$($identity.PackageFullName)"
+    Check "notifications files installed" (Test-Path (Join-Path $installDir "avisos\DynamicAtrio-avisos.msix"))
+} else {
+    Write-Host "SKIP  notifications identity (installed with /S, which leaves that section out)"
+}
+$nameFile = Join-Path $env:LOCALAPPDATA "DynamicAtrio\instalador.txt"
+Check "installer leaves its name for the island" ((Get-Content $nameFile -ErrorAction SilentlyContinue) -match [regex]::Escape($fakeSignIn)) $nameFile
 try {
     [System.Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap().Save((Join-Path $Out "exe-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png)
 } catch { Write-Host "icon extract failed: $_" }
@@ -140,6 +156,13 @@ $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 Shot "4-island" ([System.Drawing.Rectangle]::new($screen.Left, $screen.Top, $screen.Width, [Math]::Min(240, $screen.Height)))
 Shot "5-tray" ([System.Drawing.Rectangle]::new($screen.Right - 520, $screen.Bottom - 120, 520, 120))
 Check "app running after install" (@(Get-Process poni -ErrorAction SilentlyContinue).Count -gt 0)
+$log = Join-Path $env:LOCALAPPDATA "DynamicAtrio\poni.log"
+$took = WaitFor { Select-String -Path $log -SimpleMatch "taking the installer's sign-in" -Quiet -ErrorAction SilentlyContinue } 15
+Check "island takes the installer's sign-in once" ($took -and -not (Test-Path $nameFile)) $log
+if ($walked) {
+    Check "island runs with the notifications identity" ([bool](Select-String -Path $log -SimpleMatch "running with the notifications identity" -Quiet -ErrorAction SilentlyContinue)) $log
+}
+Copy-Item $log (Join-Path $Out "poni-after-install.log") -ErrorAction SilentlyContinue
 Get-Process poni -ErrorAction SilentlyContinue | Stop-Process -Force
 
 # 5. The app's own update (crates/poni/src/services/update.rs): this Setup again with /S /reopen over a running
@@ -167,6 +190,7 @@ Check "uninstall removes the app" $gone
 Check "uninstall removes the license notices" (WaitFor { -not (Test-Path $notices) } 15)
 Check "uninstall removes the Installed apps entry" (-not (Test-Path $uninstKey))
 Check "uninstall removes the shortcut" (-not (Test-Path (Join-Path $programs "Dynamic Atrio.lnk")))
+Check "uninstall removes the notifications identity" ($null -eq (Get-AppxPackage -Name "RAStudio.DynamicAtrio" -ErrorAction SilentlyContinue))
 if ($Previous) { Check "uninstall keeps settings and data" (Test-Path $marker) }
 
 $results | ConvertTo-Json | Set-Content (Join-Path $Out "results.json")

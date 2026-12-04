@@ -38,7 +38,22 @@ self-signed certificate: its key never goes in this repository (Rafael's
 copy lives with the project files). The package's Version changes only when
 its manifest does; the island's version doesn't touch it.
 
-## Installing it (Rafael's PC)
+## Installing it
+
+The installer does it (`installer/poni.nsi`, section "Leer avisos de Windows",
+on by default): it puts `installer/sparse/DynamicAtrio-avisos.msix`, its `.cer`
+and `tools/avisos-windows.ps1` in `<install folder>\avisos` and runs the script
+with `-Registrar <install folder>`: the certificate and the registration below,
+nothing else. If it fails (an old Windows, the admin question declined) the
+island installs anyway, without the Avisos tab. A silent update leaves the
+section out: the registration stays for the folder.
+
+The signed package and its certificate are committed in `installer/sparse/`.
+Re-sign and commit both whenever `AppxManifest.xml` changes (above); the key
+stays out of the repository. CI's installer check registers it on a real
+Windows and reads the island's log for the identity.
+
+### By hand
 
 `tools/activar-avisos.cmd` (double click), next to `avisos-windows.ps1`,
 `DynamicAtrio-avisos.msix`, `DynamicAtrio-avisos.cer` and the newest
