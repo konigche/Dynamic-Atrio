@@ -2,8 +2,9 @@
 //! notification listener (`Windows.UI.Notifications.Management`).
 //!
 //! Windows lets only an app with a package identity listen (the capability
-//! is in installer/msix/AppxManifest.xml), so the download from GitHub
-//! offers no Notifications (`AppState::notify_can`). In the Store copy it's
+//! is in installer/msix/AppxManifest.xml, and in installer/sparse for
+//! Dynamic Atrio's installed copy), so a copy without one offers no
+//! Notifications (`AppState::notify_can`). In the Store copy it's
 //! on by default: the page's Allow, or switching it back on in Settings'
 //! tabs row, asks Windows once (its question needs the UI thread); once
 //! it's allowed, the
@@ -47,7 +48,7 @@ impl Listener {
     /// (at a start with it on, the page offers Allow instead).
     /// None, with the reason sent, when this copy can't listen at all.
     pub fn start(sink: EventSink, ask: bool) -> Option<Self> {
-        if !crate::autostart::packaged() {
+        if !crate::autostart::identity() {
             crate::pinfo!("notifications: no package identity, so Windows won't let this copy listen");
             sink.send(AppEvent::Notify(NotifyEvent::Access(NotifyAccess::NoPackage)));
             return None;
@@ -237,7 +238,7 @@ fn read(n: &UserNotification) -> Result<Seen> {
 /// For the self-test: what this copy can do, without asking Windows anything.
 /// Err when a packaged copy can't reach the listener.
 pub fn describe() -> std::result::Result<String, String> {
-    if !crate::autostart::packaged() {
+    if !crate::autostart::identity() {
         return Ok("installer build: no package identity, so it offers no Notifications".into());
     }
     let status = UserNotificationListener::Current().and_then(|l| l.GetAccessStatus()).map_err(|e| format!("packaged: listener unavailable: {e}"))?;

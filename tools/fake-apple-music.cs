@@ -53,7 +53,9 @@ static class FakeAppleMusic
         bar.Children.Add(lcd);
 
         var window = new Window { Title = "Apple Music", Width = 480, Height = 120, Content = bar };
-        window.Loaded += (s, e) => Write("ready");
+        // ContentRendered, not Loaded: Loaded comes before the window shows,
+        // when UI Automation may not see its controls yet.
+        window.ContentRendered += (s, e) => Write("ready");
         return new Application().Run(window);
     }
 }

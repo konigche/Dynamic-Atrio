@@ -3,7 +3,7 @@
 ; Releases ship installer/poni.nsi (NSIS); CI builds this one too as a check.
 ;
 ; Build after `cargo build -p poni --release`:
-;   iscc installer\poni.iss                      -> dist\Dynamic-Atrio-Setup-0.8.0.exe
+;   iscc installer\poni.iss                      -> dist\Dynamic-Atrio-Setup-0.9.0.exe
 ;   iscc /DAppVersion=0.2.0 installer\poni.iss   (another version)
 ;
 ; Per-user install: no admin rights and no UAC prompt. The app goes to
@@ -12,7 +12,7 @@
 ; %LOCALAPPDATA%\DynamicAtrio is removed).
 
 #ifndef AppVersion
-  #define AppVersion "0.8.0"
+  #define AppVersion "0.9.0"
 #endif
 #ifndef ExeSource
   #define ExeSource "..\target\release\poni.exe"
@@ -84,6 +84,8 @@ Filename: "{app}\{#AppExe}"; Description: "Abrir {#AppName}"; Flags: nowait post
 [UninstallRun]
 ; Make sure no copy is still running before its files are removed.
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM {#AppExe} /F"; Flags: runhidden waituntilterminated; RunOnceId: "StopPoni"
+; The notifications identity (tools/avisos-windows.ps1), if it was registered for this folder.
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -Command ""Get-AppxPackage RAStudio.DynamicAtrio | Remove-AppxPackage"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveAvisos"
 
 [UninstallDelete]
 ; Cache and log only (lyrics, poni.log); settings and data in %APPDATA%\DynamicAtrio are kept.

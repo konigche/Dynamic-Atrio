@@ -2,6 +2,11 @@
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="Jatevo.Poni" version="0.2.31.0" processorArchitecture="*"/>
   <description>Poni - a living notch for Windows</description>
+  <!-- Dynamic Atrio: identity from the package with external location in
+       installer/sparse, once it is registered for this folder (docs/avisos-windows.md).
+       Must match its Identity Name and Publisher and its Application Id; without that
+       package, Windows ignores it and the exe runs as before. -->
+  <msix xmlns="urn:schemas-microsoft-com:msix.v1" publisher="CN=RA Studio Dynamic Atrio" packageName="RAStudio.DynamicAtrio" applicationId="DynamicAtrio"/>
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
