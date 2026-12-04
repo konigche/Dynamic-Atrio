@@ -367,6 +367,9 @@ impl PhoneDrop {
 #[derive(Clone, Debug, Default)]
 pub struct PageUiState {
     pub task_input: String,
+    /// Dynamic Atrio: the Tasks page's field writes a quick note for Atrio's
+    /// Notas instead of a task.
+    pub task_note: bool,
     pub task_scroll: f32,
     pub shelf_scroll: f32,
     /// The Today page's list: how far it's scrolled (DIPs), the date clicked
@@ -544,6 +547,16 @@ pub struct OyenzaState {
     pub focus_asked: Option<f64>,
     /// The island's Focus as one device of Diseños' shared session.
     pub live: LiveSync,
+    /// Dynamic Atrio: Atrio's tasks for the Tasks page (memory only), and
+    /// where asking stands.
+    pub tasks: poni_core::isla_tasks::Mirror,
+    pub tasks_state: AgendaState,
+    /// A short line under the Tasks page's list ("Nota guardada en Atrio"),
+    /// whether it says something went wrong, and until when (mono seconds).
+    pub tasks_flash: Option<(String, bool, f64)>,
+    /// A quick note on its way to Atrio, and the last one saved (its id).
+    pub note_saving: bool,
+    pub last_note: Option<String>,
 }
 
 /// Dynamic Atrio: the island's Focus in Diseños' shared session

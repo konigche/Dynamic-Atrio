@@ -116,13 +116,15 @@ const CLICK_TIMEOUT: f64 = 1.5;
 /// theme with Japanese lyrics is the slowest run, about 63 s with 85 (it
 /// reached the old 50 s at scene 80 once the Today scenes came in, and 65 s
 /// was tight for four more). With 121 (Notifications, the AI tab and IELTS
-/// together, 28 Oct) the Classic run passed 70 s at scene 119. The CI and
+/// together, 28 Oct) the Classic run passed 70 s at scene 119. With 147
+/// (Dynamic Atrio's Atrio scenes, 4 Dec) the Oyen run with Japanese lyrics
+/// reached 90 s at scene 145 on a busy runner. The CI and
 /// Store test steps wait 180 s for the whole run (this plus the writers'
 /// 3.5 s, the Classic runs' IELTS turn of about 26 s and notes turn of about
 /// 5 s or the Diorama runs' own pictures, about 7 s, which the deadline
 /// leaves out, or 40 s more for the animation runs, stays under it), the
 /// Wine runner 180 s.
-const SCENE_DEADLINE: f64 = 90.0;
+const SCENE_DEADLINE: f64 = 105.0;
 /// Give up waiting for PNG writers at this point: 3.5 s after the scene
 /// deadline, so the last scenes' pictures get their time however long the
 /// run took. (It was a fixed 43.5 s, left behind when SCENE_DEADLINE went

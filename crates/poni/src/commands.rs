@@ -81,6 +81,12 @@ pub enum OyenzaCmd {
     FocusTake(String),
     /// Dynamic Atrio: notices opened from the island: mark them read in Atrio.
     NoticeRead(Vec<String>),
+    /// Dynamic Atrio: a task ticked (true) or unticked on the island.
+    TaskDone { id: String, done: bool },
+    /// Dynamic Atrio: a task typed on the island (its row's local id), for today.
+    TaskAdd { local: u64, title: String },
+    /// Dynamic Atrio: a quick note typed on the island, into Atrio's Notas.
+    AtrioNote(String),
 }
 
 /// Requests for Notifications (`services::notifications`).

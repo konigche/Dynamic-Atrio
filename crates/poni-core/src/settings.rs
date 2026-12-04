@@ -157,6 +157,10 @@ pub struct Settings {
     /// Dynamic Atrio: Atrio's notices show on the island while signed in
     /// (`isla_notices`). On by default; the switch is in Settings > General.
     pub atrio_notices: bool,
+    /// Dynamic Atrio: while signed in, the Tasks page shows Atrio's tasks for
+    /// today instead of the list kept on this PC (`isla_tasks`). On by
+    /// default; the switch is in Settings > General.
+    pub atrio_tasks: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -311,6 +315,7 @@ impl Default for Settings {
             ielts_spice: Spice::default(),
             notes_live: false,
             atrio_notices: true,
+            atrio_tasks: true,
         }
     }
 }

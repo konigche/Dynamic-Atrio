@@ -37,6 +37,17 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.6.0",
+        date: "2026-12-04",
+        changes: &[
+            (Nuevo, "La página Tareas muestra tus tareas de hoy en Atrio: las atrasadas, las de hoy con su hora y las sin fecha."),
+            (Nuevo, "Palomea una tarea en la isla y queda hecha en Atrio; las que escribes ahí se guardan para hoy."),
+            (Nuevo, "Nota rápida: el botón Nota de Tareas guarda lo que escribes en Notas de Atrio."),
+            (Mejora, "Ajustes > General junta Avisos de Atrio y el nuevo Tareas de Atrio en su propio grupo."),
+            (Mejora, "Los avisos de Crecimiento de Atrio llegan a la isla con su propio icono."),
+        ],
+    },
+    Release {
         version: "0.5.1",
         date: "2026-12-04",
         changes: &[

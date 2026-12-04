@@ -106,6 +106,7 @@ pub fn section_label(section: &str) -> &'static str {
         "posts" => "Publicaciones",
         "agenda" => "Agenda",
         "bandeja" => "Bandeja",
+        "pulso" => "Crecimiento",
         "analitica" => "Analítica",
         "cuentas" => "Cuentas",
         "biblioteca" => "Biblioteca",
