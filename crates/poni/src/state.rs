@@ -539,6 +539,49 @@ pub struct OyenzaState {
     pub focus: Option<poni_core::isla_focus::Info>,
     pub focus_state: AgendaState,
     pub focus_asked: Option<f64>,
+    /// The island's Focus as one device of Diseños' shared session.
+    pub live: LiveSync,
+}
+
+/// Dynamic Atrio: the island's Focus in Diseños' shared session
+/// (`pages::focus::sync_live`, `poni_core::isla_focus::Live`).
+#[derive(Clone, Debug, Default)]
+pub struct LiveSync {
+    /// The island's session (its id, Diseños' phase name, its length in s);
+    /// None while the timer is idle or another device runs it.
+    pub id: Option<String>,
+    pub mode: Option<poni_core::isla_focus::Mode>,
+    pub total_secs: u32,
+    /// The timer as last published.
+    pub last: Option<LiveSnap>,
+    /// The phase that just changed ran to its end (completed, not cancelled).
+    pub completed: bool,
+    /// Another device's session, and when it was read (mono s); asked while
+    /// the Focus page is open.
+    pub remote: Option<(poni_core::isla_focus::Remote, f64)>,
+    /// Taking it over is on its way.
+    pub taking: bool,
+    /// When the island's session started (mono s): a list read just before
+    /// its first update reached Atrio still shows the older session.
+    pub started: f64,
+}
+
+/// What the timer looked like: phase, idle/running/paused, its end (running)
+/// or time left (paused), the seconds left, and the project.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LiveSnap {
+    pub phase: poni_core::pomodoro::Phase,
+    pub kind: u8,
+    pub at: f64,
+    pub left: u32,
+    pub project: Option<String>,
+}
+
+impl LiveSnap {
+    /// The same state (a running end read a moment later still counts).
+    pub fn same(&self, o: &LiveSnap) -> bool {
+        self.phase == o.phase && self.kind == o.kind && self.project == o.project && (self.at - o.at).abs() < 1.0
+    }
 }
 
 

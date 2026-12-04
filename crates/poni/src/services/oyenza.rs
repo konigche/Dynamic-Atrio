@@ -41,7 +41,7 @@ use crate::events::{AppEvent, EventSink, OyenzaEvent};
 use crate::services::http::{Client, FetchError, Method, MtaGuard, Response};
 use poni_core::agenda;
 use poni_core::health::HealthSnapshot;
-use poni_core::isla_focus::{self, Block, Sent};
+use poni_core::isla_focus::{self, Block, Live, Sent};
 use poni_core::oyenza::{self, Claim, Link};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -121,6 +121,9 @@ pub struct Activity {
     pub today: bool,
     /// The Health add-on is on: the steps are asked for.
     pub health: bool,
+    /// Dynamic Atrio: the Focus page is on screen: Diseños' shared session is
+    /// asked for every `isla_focus::LIVE_POLL_S`.
+    pub focus: bool,
 }
 
 #[derive(Default)]
@@ -201,9 +204,18 @@ struct Worker {
     was_in_use: bool,
     /// Dynamic Atrio: focus blocks waiting to reach Diseños (in memory only),
     /// the next try, and how many tries failed in a row.
-    focus_queue: VecDeque<Block>,
+    focus_queue: VecDeque<FocusOut>,
     next_focus_send: Instant,
     focus_fails: u32,
+    /// The shared session, asked while the Focus page is open.
+    next_live: Instant,
+    was_focus: bool,
+}
+
+/// What waits to reach Atrio, in order (a block goes before its session's end).
+enum FocusOut {
+    Log(Block),
+    Live(Live),
 }
 
 fn worker_main(shared: Arc<Shared>, sink: EventSink) {
@@ -238,6 +250,8 @@ fn worker_main(shared: Arc<Shared>, sink: EventSink) {
         focus_queue: VecDeque::new(),
         next_focus_send: now,
         focus_fails: 0,
+        next_live: now,
+        was_focus: false,
     };
     w.restore();
     loop {
@@ -313,6 +327,10 @@ impl Worker {
             self.next_day = self.next_day.min(self.day_asked.map_or(now, |t| (t + gap).max(now)));
         }
         self.was_today = a.today;
+        if a.focus && !self.was_focus {
+            self.next_live = now;
+        }
+        self.was_focus = a.focus;
         let mut next: Option<Instant> = None;
         let mut consider = |t: Instant| next = Some(next.map_or(t, |n| n.min(t)));
         if let Some(p) = &self.pending {
@@ -343,6 +361,9 @@ impl Worker {
             // Focus blocks waiting for Atrio: only while some wait.
             if !self.focus_queue.is_empty() {
                 consider(self.next_focus_send);
+            }
+            if a.focus {
+                consider(self.next_live);
             }
         }
         if self.revoke.is_some() && a.in_use {
@@ -386,15 +407,13 @@ impl Worker {
                 }
             }
             OyenzaCmd::FocusProjects => self.get_focus(),
-            OyenzaCmd::FocusLog(block) => {
-                if self.link.is_some() {
-                    if self.focus_queue.len() >= isla_focus::MAX_WAITING {
-                        self.focus_queue.pop_front();
-                    }
-                    self.focus_queue.push_back(block);
-                    self.next_focus_send = Instant::now();
-                }
+            OyenzaCmd::FocusLog(block) => self.queue_focus(FocusOut::Log(block)),
+            OyenzaCmd::FocusLive(live) => {
+                // Only the latest state of a session matters.
+                self.focus_queue.retain(|o| !matches!(o, FocusOut::Live(l) if l.id == live.id));
+                self.queue_focus(FocusOut::Live(live));
             }
+            OyenzaCmd::FocusTake(id) => self.take_live(&id),
             OyenzaCmd::CheckPro => {
                 let now = Instant::now();
                 if self.link.is_some() && self.pro_asked.is_none_or(|t| now - t >= REFRESH_GAP) {
@@ -434,6 +453,10 @@ impl Worker {
         }
         if self.link.is_some() && a.in_use && !self.focus_queue.is_empty() && Instant::now() >= self.next_focus_send {
             self.send_focus();
+        }
+        if self.link.is_some() && a.in_use && a.focus && Instant::now() >= self.next_live {
+            self.next_live = Instant::now() + Duration::from_secs(isla_focus::LIVE_POLL_S);
+            self.get_live();
         }
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();
@@ -772,33 +795,81 @@ impl Worker {
         }
     }
 
-    /// The waiting focus blocks, oldest first, until one can't go now.
+    fn queue_focus(&mut self, out: FocusOut) {
+        if self.link.is_none() {
+            return;
+        }
+        if self.focus_queue.len() >= isla_focus::MAX_WAITING {
+            self.focus_queue.pop_front();
+        }
+        self.focus_queue.push_back(out);
+        self.next_focus_send = Instant::now();
+    }
+
+    /// What waits for Atrio (blocks and session changes), oldest first, until
+    /// one can't go now.
     fn send_focus(&mut self) {
-        while let Some(block) = self.focus_queue.front().cloned() {
+        while let Some(out) = self.focus_queue.front() {
             let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
-            let status = match self.call(Method::Post, &isla_focus::log_url(), Some(&key), Some(&block.body()), TIMEOUT) {
+            let (method, url, body) = match out {
+                FocusOut::Log(b) => (Method::Post, isla_focus::log_url(), b.body()),
+                FocusOut::Live(l) => (Method::Put, isla_focus::session_url(), l.body()),
+            };
+            let answer = match self.call(method, &url, Some(&key), Some(&body), TIMEOUT) {
                 Ok(r) if r.status == 401 => return self.signed_out_by_server(),
-                Ok(r) => Some(r.status),
+                Ok(r) => Some(r),
                 Err(_) => None,
             };
-            match status.map(isla_focus::sent) {
-                Some(Sent::Done) => {
+            match answer.as_ref().map(|r| (isla_focus::sent(r.status), r)) {
+                Some((Sent::Done, r)) => {
+                    if let Some(FocusOut::Live(l)) = self.focus_queue.front() {
+                        if !isla_focus::owner(&r.body) {
+                            self.send(OyenzaEvent::FocusLiveTaken(l.id.clone()));
+                        }
+                    }
                     self.focus_queue.pop_front();
                     self.focus_fails = 0;
-                    crate::pinfo!("atrio: a focus block reached Diseños");
                 }
-                Some(Sent::Refused) => {
+                Some((Sent::Refused, r)) => {
+                    crate::pwarn!("atrio: Diseños refused a focus update (HTTP {})", r.status);
                     self.focus_queue.pop_front();
-                    crate::pwarn!("atrio: Diseños refused a focus block (HTTP {})", status.unwrap_or(0));
                 }
-                Some(Sent::Retry) | None => {
+                Some((Sent::Retry, _)) | None => {
                     let wait = isla_focus::retry_after_s(self.focus_fails);
                     self.focus_fails = self.focus_fails.saturating_add(1);
                     self.next_focus_send = Instant::now() + Duration::from_secs(wait);
-                    crate::pwarn!("atrio: focus block kept; next try in {wait} s");
+                    crate::pwarn!("atrio: focus update kept; next try in {wait} s");
                     return;
                 }
             }
+        }
+    }
+
+    /// The person's active session on any device (the Focus page is open).
+    fn get_live(&mut self) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        match self.call(Method::Get, &isla_focus::session_url(), Some(&key), None, TIMEOUT) {
+            Ok(r) if r.status == 200 => {
+                if let Some(s) = isla_focus::parse_session(&r.body) {
+                    self.send(OyenzaEvent::FocusRemote(s));
+                }
+            }
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            // No Diseños, or a passing failure: the page keeps what it showed.
+            _ => {}
+        }
+    }
+
+    fn take_live(&mut self, id: &str) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        let body = serde_json::json!({ "id": id }).to_string();
+        match self.call(Method::Post, &isla_focus::take_url(), Some(&key), Some(&body), TIMEOUT) {
+            Ok(r) if r.status == 200 => match isla_focus::parse_session(&r.body) {
+                Some(Some(s)) => self.send(OyenzaEvent::FocusTaken(s)),
+                _ => self.send(OyenzaEvent::FocusTakeFailed),
+            },
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            _ => self.send(OyenzaEvent::FocusTakeFailed),
         }
     }
 

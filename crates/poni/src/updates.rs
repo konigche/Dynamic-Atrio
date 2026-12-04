@@ -37,7 +37,7 @@ use std::path::PathBuf;
 const MAC: bool = cfg!(target_os = "macos");
 /// How long the island shows "Updated to" ("Update available" stays until
 /// Update or Hide).
-const UPDATED_S: f64 = 10.0;
+pub const UPDATED_S: f64 = 10.0;
 /// How long the answer to Check for updates… shows on the island.
 const ANSWER_S: f64 = 6.0;
 /// After Check for updates… finds a new version, the Update sheet opens by

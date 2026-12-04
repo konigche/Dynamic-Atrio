@@ -39,6 +39,7 @@ const BIG_BODY_BYTES: usize = 256 * 1024;
 pub enum Method {
     Get,
     Post,
+    Put,
     Delete,
 }
 
@@ -202,6 +203,7 @@ impl Client {
         let method = match method {
             Method::Get => HttpMethod::Get(),
             Method::Post => HttpMethod::Post(),
+            Method::Put => HttpMethod::Put(),
             Method::Delete => HttpMethod::Delete(),
         }
         .map_err(|e| other("could not create a request", &e))?;

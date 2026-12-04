@@ -371,6 +371,8 @@ pub enum Block {
     Addons,
     /// A dim line of text.
     Note(&'static str),
+    /// Dynamic Atrio's change history (`poni_core::changelog`), newest first.
+    Changelog,
 }
 
 /// What a click on a row's control did.
@@ -630,10 +632,11 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
         Section::Oyenza => vec![Block::Account],
         Section::About => vec![
             Block::Version,
+            Block::Changelog,
             Block::Group(
                 None,
                 vec![
-                    item(Key::ReleaseNotes, "Novedades", Some("Las notas de esta versión"), Ctl::Button("Abrir")),
+                    item(Key::ReleaseNotes, "Código", Some("Dynamic Atrio en GitHub"), Ctl::Button("Abrir")),
                     item(Key::LyricsCredit, "Letras", Some("Las letras sincronizadas vienen de LRCLIB"), Ctl::Button("lrclib.net")),
                 ],
             ),
@@ -1336,6 +1339,7 @@ fn block_h(st: &AppState, b: &Block) -> f32 {
         Block::Account => 72.0,
         Block::Addons => crate::pages::addons::height(st),
         Block::Note(_) => 18.0,
+        Block::Changelog => changelog_h(),
     }
 }
 
@@ -1387,8 +1391,48 @@ fn draw_block(ui: &mut Ui, st: &mut AppState, b: &Block, bi: usize, at: Rect, vi
         }
         Block::Addons => crate::pages::addons::draw(ui, st, r),
         Block::Note(t) => ui.c.text(t, Rect::new(r.x + 2.0, r.y, r.w, r.h), &TextStyle::footnote().color(palette::TEXT_FAINT)),
+        Block::Changelog => draw_changelog(ui, r, sf),
     }
     next
+}
+
+/// The history's version line, each change's line, and the card's padding.
+const LOG_HEAD_H: f32 = 30.0;
+const LOG_LINE_H: f32 = 20.0;
+const LOG_PAD: f32 = 10.0;
+
+fn changelog_h() -> f32 {
+    let rows: f32 = poni_core::changelog::CHANGELOG.iter().map(|r| LOG_HEAD_H + r.changes.len() as f32 * LOG_LINE_H + LOG_PAD).sum();
+    GROUP_TITLE_H + rows + LOG_PAD
+}
+
+/// "Historial de cambios": every version, newest first, with its day and what
+/// it brought ("Nuevo", "Mejora", "Arreglo" dim before each line).
+fn draw_changelog(ui: &mut Ui, r: Rect, sf: &Surfaces) {
+    ui.c.text("Historial de cambios", Rect::new(r.x + 2.0, r.y, r.w, GROUP_TITLE_H - 6.0), &TextStyle::footnote().weight(Weight::Semibold).color(palette::TEXT_DIM));
+    let card = Rect::new(r.x, r.y + GROUP_TITLE_H, r.w, r.h - GROUP_TITLE_H);
+    fill_group(ui, card, sf.group);
+    let px = 1.0 / ui.c.scale().max(0.5);
+    let (x, w) = (card.x + ROW_PAD, card.w - 2.0 * ROW_PAD);
+    let kind_st = TextStyle::footnote().weight(Weight::Semibold).color(palette::TEXT_DIM);
+    let kind_w = ["Nuevo", "Mejora", "Arreglo"].iter().map(|k| ui.c.measure(k, &kind_st, 200.0).0).fold(0.0, f32::max) + 10.0;
+    let mut y = card.y + LOG_PAD / 2.0;
+    for (i, rel) in poni_core::changelog::CHANGELOG.iter().enumerate() {
+        if i > 0 {
+            ui.c.fill_rect(Rect::new(x, y, card.right() - x, px), RULE);
+        }
+        let current = rel.version == crate::version::VERSION;
+        let title = if current { format!("{} · esta versión", rel.version) } else { rel.version.to_string() };
+        ui.c.text(&title, Rect::new(x, y, w * 0.65, LOG_HEAD_H), &TextStyle::body().weight(Weight::Semibold));
+        ui.c.text(&poni_core::changelog::day(rel.date), Rect::new(x, y, w, LOG_HEAD_H), &TextStyle::footnote().color(palette::TEXT_DIM).right());
+        y += LOG_HEAD_H;
+        for (kind, text) in rel.changes {
+            ui.c.text(kind.label(), Rect::new(x, y, kind_w, LOG_LINE_H), &kind_st);
+            ui.c.text(text, Rect::new(x + kind_w, y, (w - kind_w).max(0.0), LOG_LINE_H), &TextStyle::footnote().color(palette::TEXT));
+            y += LOG_LINE_H;
+        }
+        y += LOG_PAD;
+    }
 }
 
 /// One row: its label (and dim line), and its control. Returns what a

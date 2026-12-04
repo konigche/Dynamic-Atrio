@@ -58,6 +58,9 @@ pub struct Store {
     /// Dynamic Atrio: the Diseños project the Focus page logs its time to
     /// (`isla_focus`); None: no project.
     pub focus_project: Option<crate::isla_focus::Chosen>,
+    /// Dynamic Atrio: the last version that said "Actualizado a"
+    /// (`changelog`); another one at start says it once.
+    pub seen_version: String,
 }
 
 impl Default for Store {
@@ -75,6 +78,7 @@ impl Default for Store {
             caffeine: crate::caffeine::Log::default(),
             recorder_island: false,
             focus_project: None,
+            seen_version: String::new(),
         }
     }
 }

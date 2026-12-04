@@ -10,6 +10,7 @@ This repository is **Dynamic Atrio**, Rafael's fork of Oyenza Studio (MIT) for A
 - Removed features stay in the code but are never offered (`addons::offered`, the `*_on()` checks in state.rs); delete them in a cleanup PR, not mixed with features.
 - Anything that needs a server goes through Atrio (atrio.rastudio.com.mx), never Oyenza's servers.
 - The website, store, Mac and metrics workflows and "Every release updates the website" don't apply here.
+- Versions: every PR that changes what the island does bumps the workspace version itself (`Cargo.toml`, the four crates in `Cargo.lock`, `PONI_VERSION` in `.github/workflows/ci.yml`, `installer/poni.nsi`, `installer/poni.iss`, `crates/poni/res/poni.rc`): a fix or small tweak the patch, a new feature the minor. It adds its entry on top of `crates/poni-core/src/changelog.rs` (Spanish, short, kinds Nuevo/Mejora/Arreglo, date). The island shows it in Ajustes > Acerca de > Historial de cambios and says "Actualizado a X" once after an update; a test fails when the version and the first entry disagree. Docs/CI-only PRs bump nothing.
 
 # Notes for coding agents
 

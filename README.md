@@ -15,6 +15,8 @@ Es una copia (fork) de [Oyenza Studio](https://github.com/lucacadalora/oyenza-st
 - Sin cuenta Oyenza: lo que era "Pro" (uso de IA, descargador) funciona en tu PC sin pagar.
 - Conectada con Atrio (pestaña Hoy: publicaciones, tareas y vuelos del día; se conecta con un código que apruebas en atrio.rastudio.com.mx/isla).
 - Focus registra cada bloque terminado en un proyecto de Diseños: elige el proyecto en la línea "Proyecto" de Focus y el tiempo llega a las horas del proyecto y al historial de Pomodoro de Diseños. Si Atrio no responde, los bloques esperan en la isla y se reintentan.
+- Focus en vivo con Diseños: lo que inicias, pausas o terminas en la isla se ve en Diseños en todos tus dispositivos, y con Focus abierto la isla muestra la sesión de Diseños con "Tomar aquí".
+- Versiones e historial de cambios en Ajustes > Acerca de (`crates/poni-core/src/changelog.rs`).
 - Quitados: rezos, bolsa de Indonesia, cafeína, IELTS, dinero y pasos de Oyenza, lecturas en japonés, grabadora de Oyenza. Las notas de reuniones vuelven en la fase 2, escritas por Atrio.
 
 ## Compilar

@@ -127,6 +127,14 @@ pub enum OyenzaEvent {
     FocusUnavailable,
     /// The projects couldn't be read just now.
     FocusFailed,
+    /// The person's active session on any device (asked while Focus is open).
+    FocusRemote(Option<poni_core::isla_focus::Remote>),
+    /// Another device took over the island's session with this id.
+    FocusLiveTaken(String),
+    /// Taking over worked: the session, now the island's.
+    FocusTaken(poni_core::isla_focus::Remote),
+    /// Taking over didn't work (it ended, or no connection).
+    FocusTakeFailed,
     /// Signed out: from the tray, or by the server (disconnected in oyenza.app).
     Disconnected { by_server: bool },
 }

@@ -22,7 +22,7 @@ use crate::state::{AgendaState, AppState, InlineAction, NoticeAction, OyenzaLink
 use crate::ui::{wid, wid_n, PillStyle, Ui, PILL_GAP, PILL_REGULAR, PILL_SMALL};
 use poni_core::datetime::{fmt_clock, fmt_countdown, LocalDateTime};
 use poni_core::geom::{lerp, palette, Color, Point, Rect};
-use poni_core::isla_focus::{self, Block, Chosen};
+use poni_core::isla_focus::{self, Block, Chosen, Live, LiveStatus, Mode, Remote};
 use poni_core::pomodoro::{Phase, PhaseEnded, RunState};
 use std::cell::Cell;
 
@@ -205,6 +205,12 @@ pub fn height(_st: &AppState) -> f32 {
 }
 
 pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
+    draw_page(ui, st, area);
+    // A click here (start, pause, skip, a project) reaches Diseños now, not at the next tick.
+    sync_live(st);
+}
+
+fn draw_page(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let now = st.now;
     let linked = !crate::state::upstream_features() && matches!(st.oyenza.link, OyenzaLink::Connected { .. });
     let (mut picking, scroll, last) = PICK.with(Cell::get);
@@ -218,6 +224,10 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     PICK.with(|c| c.set((picking && linked, if picking { scroll } else { 0.0 }, now)));
     if picking && linked {
         draw_picker(ui, st, area);
+        return;
+    }
+    if let Some((r, left)) = shown_remote(st) {
+        draw_remote(ui, st, area, &r, left);
         return;
     }
 
@@ -575,6 +585,8 @@ fn sessions_text(n: u32) -> String {
 
 /// Called by the app when a Pomodoro phase finishes on its own.
 pub fn on_phase_ended(st: &mut AppState, e: PhaseEnded) {
+    // Ran to its end: Diseños marks the session completed (`sync_live`).
+    st.oyenza.live.completed = true;
     let key = st.day_key();
     if e.ended == Phase::Focus {
         let n = st.store.focus_sessions.entry(key.clone()).or_insert(0);
@@ -584,9 +596,10 @@ pub fn on_phase_ended(st: &mut AppState, e: PhaseEnded) {
         st.save();
         // To Diseños: the block that just ended, under the chosen project (or as free time).
         if disenos_on(st) {
-            let secs = st.pomodoro.cfg.focus_min.max(1).saturating_mul(60);
+            let live = &st.oyenza.live;
+            let secs = if live.id.is_some() && live.total_secs >= 60 { live.total_secs } else { st.pomodoro.cfg.focus_min.max(1).saturating_mul(60) };
             let salt = (st.now.fract() * 65536.0) as u32 ^ st.store.focus_sessions.values().sum::<u32>();
-            let block = Block::new(st.store.focus_project.clone(), st.unix * 1000, secs, salt);
+            let block = Block { session: live.id.clone(), ..Block::new(st.store.focus_project.clone(), st.unix * 1000, secs, salt) };
             st.cmd(Command::Oyenza(OyenzaCmd::FocusLog(block)));
         }
     }
@@ -621,4 +634,346 @@ pub fn on_phase_ended(st: &mut AppState, e: PhaseEnded) {
         st.set_notice_inline(InlineAction::StartFocus);
     }
     st.chime();
+}
+
+// ------------------------------------------------------------ Focus live (Diseños' shared session)
+
+fn mode_of(p: Phase) -> Mode {
+    match p {
+        Phase::Focus => Mode::Work,
+        Phase::ShortBreak => Mode::Short,
+        Phase::LongBreak => Mode::Long,
+    }
+}
+
+fn phase_of(m: Mode) -> Phase {
+    match m {
+        Mode::Work => Phase::Focus,
+        Mode::Short => Phase::ShortBreak,
+        Mode::Long => Phase::LongBreak,
+    }
+}
+
+/// Whether the island takes part in Diseños' shared session (signed in to
+/// Atrio, Diseños there): the app asks the worker to follow it only then.
+pub fn live_on(st: &AppState) -> bool {
+    disenos_on(st)
+}
+
+fn snapshot(st: &AppState) -> crate::state::LiveSnap {
+    let p = &st.pomodoro;
+    let (kind, at) = match p.run {
+        RunState::Idle => (0, 0.0),
+        RunState::Running { ends_at } => (1, ends_at),
+        RunState::Paused { remaining } => (2, remaining),
+    };
+    crate::state::LiveSnap {
+        phase: p.phase,
+        kind,
+        at,
+        left: p.remaining(st.now).round().max(0.0) as u32,
+        project: st.store.focus_project.as_ref().map(|c| c.id.clone()),
+    }
+}
+
+/// Called every tick: when the timer changed (started, paused, resumed, a
+/// phase ended or was skipped, reset, another project), Diseños hears it. A
+/// cheap comparison when nothing changed.
+pub fn sync_live(st: &mut AppState) {
+    let snap = snapshot(st);
+    if st.oyenza.live.last.as_ref().is_some_and(|l| l.same(&snap)) {
+        return;
+    }
+    let before = st.oyenza.live.last.replace(snap.clone());
+    if !disenos_on(st) {
+        st.oyenza.live.id = None;
+        return;
+    }
+    let project = st.store.focus_project.clone();
+    let mut out = Vec::with_capacity(2);
+    let live = &mut st.oyenza.live;
+    // The session ends: the timer went idle, or moved to another phase.
+    if let Some(id) = live.id.clone() {
+        if snap.kind == 0 || before.as_ref().is_some_and(|b| b.phase != snap.phase) {
+            let completed = std::mem::take(&mut live.completed);
+            out.push(Live {
+                id,
+                status: if completed { LiveStatus::Completed } else { LiveStatus::Cancelled },
+                mode: live.mode.unwrap_or(Mode::Work),
+                total_secs: live.total_secs.max(60),
+                remaining_secs: if completed { 0 } else { before.as_ref().map_or(0, |b| b.left) },
+                running: false,
+                project: project.clone(),
+            });
+            live.id = None;
+        }
+    }
+    live.completed = false;
+    if snap.kind != 0 {
+        if live.id.is_none() {
+            let salt = (st.now.fract() * 65536.0) as u32 ^ snap.left;
+            live.id = Some(Live::new_id(st.unix * 1000, salt));
+            live.mode = Some(mode_of(snap.phase));
+            live.total_secs = st.pomodoro.phase_duration(snap.phase).round() as u32;
+            live.started = st.now;
+            live.remote = None;
+        }
+        out.push(Live {
+            id: live.id.clone().unwrap_or_default(),
+            status: LiveStatus::Active,
+            mode: live.mode.unwrap_or(Mode::Work),
+            total_secs: live.total_secs.max(60),
+            remaining_secs: snap.left,
+            running: snap.kind == 1,
+            project,
+        });
+    }
+    for l in out {
+        st.cmd(Command::Oyenza(OyenzaCmd::FocusLive(l)));
+    }
+}
+
+/// The session on any device, read while the Focus page is open.
+pub fn on_remote(st: &mut AppState, remote: Option<Remote>) {
+    if let (Some(r), Some(id)) = (&remote, st.oyenza.live.id.clone()) {
+        // Ours, now run by another device; or a newer session started elsewhere
+        // (not a list read before our first update reached Atrio).
+        let taken = r.id == id && !r.mine;
+        let newer = r.id != id && st.now - st.oyenza.live.started > 20.0;
+        if taken || newer {
+            on_taken_away(st, &id, Some(r.device.clone()));
+        }
+    }
+    st.oyenza.live.remote = remote.map(|r| (r, st.now));
+}
+
+/// Another device runs the island's session now: the island's timer stops
+/// (that device logs the block).
+pub fn on_taken_away(st: &mut AppState, id: &str, device: Option<String>) {
+    if st.oyenza.live.id.as_deref() != Some(id) {
+        return;
+    }
+    st.oyenza.live.id = None;
+    st.pomodoro.reset();
+    st.oyenza.live.last = Some(snapshot(st));
+    let subtitle = match device {
+        Some(d) if !d.is_empty() => format!("Ahora corre en {d}"),
+        _ => "Ahora corre en Diseños".to_string(),
+    };
+    st.notify(Icon::Timer, palette::TEXT_DIM, "El Focus siguió en otro dispositivo", subtitle, 5.0, Some(NoticeAction::OpenPage(super::PageKind::Focus)));
+}
+
+/// Taking over answered: the island runs that session from where it is.
+pub fn on_take(st: &mut AppState, taken: Option<Remote>) {
+    st.oyenza.live.taking = false;
+    let Some(r) = taken else {
+        st.notify(Icon::Timer, palette::TEXT_DIM, "No se pudo tomar la sesión", "Quizá ya terminó", 4.0, None);
+        return;
+    };
+    let now = st.now;
+    st.pomodoro.set_phase(phase_of(r.mode));
+    let left = f64::from(r.remaining_secs.max(1));
+    st.pomodoro.run = if r.running { RunState::Running { ends_at: now + left } } else { RunState::Paused { remaining: left } };
+    if let Some(pid) = r.project_id.clone() {
+        let name = r.name.clone().unwrap_or_else(|| "Proyecto".to_string());
+        st.store.focus_project = Some(Chosen { id: pid, name });
+        st.save();
+    }
+    let live = &mut st.oyenza.live;
+    live.id = Some(r.id);
+    live.mode = Some(r.mode);
+    live.total_secs = r.total_secs;
+    live.started = now;
+    live.remote = None;
+    live.completed = false;
+    st.oyenza.live.last = Some(snapshot(st));
+}
+
+/// Another device's session to show (the island's own timer idle), with its
+/// seconds left now. A reading older than three polls isn't shown.
+fn shown_remote(st: &AppState) -> Option<(Remote, f64)> {
+    if st.pomodoro.is_active() || !disenos_on(st) {
+        return None;
+    }
+    let (r, at) = st.oyenza.live.remote.as_ref()?;
+    if st.now - at > 3.0 * isla_focus::LIVE_POLL_S as f64 || st.oyenza.live.id.as_deref() == Some(r.id.as_str()) {
+        return None;
+    }
+    let left = if r.running { f64::from(r.remaining_secs) - (st.now - at) } else { f64::from(r.remaining_secs) };
+    (left > 0.0).then(|| (r.clone(), left))
+}
+
+/// A frame for each new second while another device's running session shows.
+pub fn next_wake(st: &AppState) -> Option<f64> {
+    let (r, left) = shown_remote(st)?;
+    if !r.running {
+        return None;
+    }
+    let frac = left - left.floor();
+    Some(st.now + if frac < 1e-3 { 1.0 } else { frac })
+}
+
+/// Another device's session in place of the timer: its ring and time left,
+/// where it runs, and "Tomar aquí".
+fn draw_remote(ui: &mut Ui, st: &mut AppState, area: Rect, r: &Remote, left: f64) {
+    let now = st.now;
+    let phase = phase_of(r.mode);
+    let color = phase_color(phase);
+    let total = f64::from(r.total_secs.max(1));
+    let rc = Point::new(area.x + RING_R + RING_W / 2.0, area.y + HEIGHT / 2.0);
+    let (progress, ring_color, tweening) = ring_state(now, (1.0 - left / total).clamp(0.0, 1.0) as f32, color);
+    if tweening {
+        ui.request_anim();
+    }
+    let arc = if r.running { ring_color.mul_alpha(0.8) } else { ring_color.mul_alpha(0.5) };
+    ui.c.ring(rc, RING_R, RING_W, progress, RING_TRACK, arc);
+    let countdown = fmt_countdown(left);
+    let (size, digits_cy) = if countdown.len() > 5 { (24.0, rc.y - 8.0) } else { (ts::DISPLAY, rc.y - 10.0) };
+    let digits = TextStyle::new(size).weight(Weight::Semibold).tabular().center().color(palette::TEXT_DIM);
+    ui.c.text(&countdown, Rect::new(rc.x - 50.0, digits_cy - 20.0, 100.0, 40.0), &digits);
+    let label = if r.running { phase.label() } else { "En pausa" };
+    ui.c.text(label, Rect::new(rc.x - 48.0, rc.y + 6.0, 96.0, 16.0), &TextStyle::footnote().color(palette::TEXT_DIM).center());
+
+    let x0 = rc.x + RING_R + RING_W / 2.0 + COLUMN_GAP;
+    let col_w = (area.right() - x0).max(0.0);
+    let col_h = CHIP_H + ROW_GAP + BUTTON_H + ROW_GAP + STATS_H + PROJECT_GAP + PROJECT_H;
+    let top = (rc.y - col_h / 2.0).round();
+    let device = if r.device.is_empty() { "otro dispositivo" } else { r.device.as_str() };
+    let line = format!("Corre en {device}");
+    ui.c.text(&line, Rect::new(x0, top, col_w, CHIP_H), &TextStyle::body().weight(Weight::Semibold).color(palette::TEXT));
+    let buttons_y = top + CHIP_H + ROW_GAP;
+    let taking = st.oyenza.live.taking;
+    let label = if taking { "Tomando" } else if r.mine { "Seguir aquí" } else { "Tomar aquí" };
+    let w = ["Tomar aquí", "Seguir aquí", "Tomando"].iter().map(|l| ui.pill_width(l, true, false)).fold(TOGGLE_MIN_W, f32::max).min(col_w);
+    let br = Rect::new(x0, buttons_y, w, BUTTON_H);
+    if taking {
+        disabled_pill(ui, br, label, Icon::Play);
+    } else if ui.pill(wid("focus.take"), br, label, Some(Icon::Play), PillStyle::Primary(color)).clicked {
+        st.oyenza.live.taking = true;
+        st.cmd(Command::Oyenza(OyenzaCmd::FocusTake(r.id.clone())));
+    }
+    let what = match (&r.name, r.mode) {
+        (Some(n), Mode::Work) => format!("Proyecto: {n}"),
+        (None, Mode::Work) => "Sin proyecto".to_string(),
+        _ => "Descanso".to_string(),
+    };
+    let info_y = buttons_y + BUTTON_H + ROW_GAP;
+    ui.c.text(&what, Rect::new(x0, info_y, col_w, STATS_H), &TextStyle::footnote().color(palette::TEXT_DIM));
+    ui.c.text("Lo ves aquí mientras Focus está abierto", Rect::new(x0, info_y + STATS_H + PROJECT_GAP, col_w, PROJECT_H), &TextStyle::footnote().color(palette::TEXT_DIM.mul_alpha(0.7)));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::OyenzaLink;
+    use poni_core::settings::Settings;
+    use poni_core::store::Store;
+
+    fn signed_in() -> AppState {
+        let mut st = AppState::new(Settings::default(), Store::default());
+        st.oyenza.link = OyenzaLink::Connected { account: "r\u{2022}\u{2022}\u{2022}@example.com".into() };
+        st.unix = 1_800_000_000;
+        st
+    }
+
+    /// The session updates sent since the last look.
+    fn sent(st: &mut AppState) -> Vec<Live> {
+        st.cmds
+            .drain(..)
+            .filter_map(|c| match c {
+                Command::Oyenza(OyenzaCmd::FocusLive(l)) => Some(l),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn diseños_hears_start_pause_resume_and_the_end() {
+        let mut st = signed_in();
+        sync_live(&mut st);
+        assert!(sent(&mut st).is_empty(), "an idle timer says nothing");
+        st.store.focus_project = Some(Chosen { id: "q1".into(), name: "Casa Lomas".into() });
+        st.pomodoro.start(st.now);
+        sync_live(&mut st);
+        let start = sent(&mut st);
+        assert_eq!(start.len(), 1);
+        let id = start[0].id.clone();
+        assert!(id.starts_with("isla_s_"));
+        assert_eq!((start[0].status, start[0].mode, start[0].running, start[0].total_secs), (LiveStatus::Active, Mode::Work, true, 1500));
+        assert_eq!(start[0].project.as_ref().map(|p| p.id.as_str()), Some("q1"));
+        // A tick later with nothing new: nothing sent.
+        st.now += 0.4;
+        sync_live(&mut st);
+        assert!(sent(&mut st).is_empty());
+
+        st.now += 100.0;
+        st.pomodoro.pause(st.now);
+        sync_live(&mut st);
+        let paused = sent(&mut st);
+        assert_eq!((paused[0].id.as_str(), paused[0].running, paused[0].remaining_secs), (id.as_str(), false, 1400));
+        st.pomodoro.start(st.now + 5.0);
+        st.now += 5.0;
+        sync_live(&mut st);
+        assert!(sent(&mut st)[0].running);
+
+        // It runs out: completed, and the break that starts by itself is a new session.
+        st.now += 1400.0;
+        let ended = st.pomodoro.tick(st.now).unwrap();
+        on_phase_ended(&mut st, ended);
+        let log = st.cmds.iter().find_map(|c| match c {
+            Command::Oyenza(OyenzaCmd::FocusLog(b)) => Some(b.clone()),
+            _ => None,
+        });
+        assert_eq!(log.and_then(|b| b.session), Some(id.clone()), "the block names its session");
+        sync_live(&mut st);
+        let end = sent(&mut st);
+        assert_eq!(end.len(), 2);
+        assert_eq!((end[0].id.as_str(), end[0].status, end[0].remaining_secs), (id.as_str(), LiveStatus::Completed, 0));
+        assert_eq!((end[1].status, end[1].mode), (LiveStatus::Active, Mode::Short));
+        assert_ne!(end[1].id, id);
+
+        // Reset: the break is cancelled.
+        st.pomodoro.reset();
+        sync_live(&mut st);
+        let reset = sent(&mut st);
+        assert_eq!((reset.len(), reset[0].status), (1, LiveStatus::Cancelled));
+    }
+
+    #[test]
+    fn another_device_takes_it_and_the_island_takes_one() {
+        let mut st = signed_in();
+        st.pomodoro.start(st.now);
+        sync_live(&mut st);
+        let id = sent(&mut st)[0].id.clone();
+        let remote = |id: &str, mine: bool| Remote { id: id.into(), mine, device: "iPhone/iPad".into(), mode: Mode::Work, running: true, remaining_secs: 900, total_secs: 1500, project_id: Some("q1".into()), name: Some("Casa Lomas".into()) };
+        // A reading of an older session right after starting doesn't stop it.
+        on_remote(&mut st, Some(remote("phone-old", false)));
+        assert!(st.pomodoro.is_active());
+        // Taken over in Diseños: the island stops, and says nothing to Atrio.
+        on_remote(&mut st, Some(remote(&id, false)));
+        assert!(!st.pomodoro.is_active());
+        assert!(st.oyenza.live.id.is_none());
+        sync_live(&mut st);
+        assert!(sent(&mut st).is_empty());
+        assert!(shown_remote(&st).is_some(), "it shows where it runs now");
+
+        // The island takes it back.
+        on_take(&mut st, Some(Remote { mine: true, ..remote(&id, false) }));
+        assert!(st.pomodoro.is_running());
+        assert!((st.pomodoro.remaining(st.now) - 900.0).abs() < 1.0);
+        assert_eq!(st.oyenza.live.id.as_deref(), Some(id.as_str()));
+        assert_eq!(st.store.focus_project.as_ref().map(|p| p.id.as_str()), Some("q1"));
+        sync_live(&mut st);
+        assert!(sent(&mut st).is_empty(), "taking over is already Atrio's news");
+        assert!(shown_remote(&st).is_none());
+    }
+
+    #[test]
+    fn signed_out_nothing_is_sent() {
+        let mut st = AppState::new(Settings::default(), Store::default());
+        st.pomodoro.start(st.now);
+        sync_live(&mut st);
+        assert!(sent(&mut st).is_empty());
+        assert!(st.oyenza.live.id.is_none());
+    }
 }

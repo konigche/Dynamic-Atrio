@@ -74,6 +74,11 @@ pub enum OyenzaCmd {
     /// Dynamic Atrio: a focus block ended: log it to Diseños (kept and tried
     /// again while Atrio can't be reached).
     FocusLog(poni_core::isla_focus::Block),
+    /// Dynamic Atrio: the island's Focus session changed (started, paused,
+    /// resumed, ended): Diseños on every device shows it.
+    FocusLive(poni_core::isla_focus::Live),
+    /// Dynamic Atrio: take over the session running on another device.
+    FocusTake(String),
 }
 
 /// Requests for Notifications (`services::notifications`).
@@ -205,6 +210,8 @@ pub enum Command {
     SaveSettings,
     /// Open the Settings window, or bring it forward (the gear, Windows).
     OpenSettings,
+    /// Dynamic Atrio: the Settings window on Acerca de (the change history).
+    OpenSettingsAbout,
     SetPage(PageKind),
     /// Keep the island open even when the cursor leaves.
     SetPinned(bool),
