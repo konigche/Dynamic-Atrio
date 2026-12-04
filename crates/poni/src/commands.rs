@@ -87,6 +87,11 @@ pub enum OyenzaCmd {
     TaskAdd { local: u64, title: String },
     /// Dynamic Atrio: a quick note typed on the island, into Atrio's Notas.
     AtrioNote(String),
+    /// Dynamic Atrio: a notice's button (tick, snooze, retry); the notices
+    /// are read once it worked.
+    NoticeAct { act: poni_core::isla_notices::Act, ids: Vec<String> },
+    /// Dynamic Atrio: an answer typed on the Reply page.
+    CommentReply { comment: String, text: String, ids: Vec<String> },
 }
 
 /// Requests for Notifications (`services::notifications`).

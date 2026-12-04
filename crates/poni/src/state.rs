@@ -185,7 +185,7 @@ pub enum NoticeAction {
     OpenApp(String),
     /// Dynamic Atrio: open this Atrio page in the browser and mark these
     /// notices read (Atrio's notices). The island stays closed.
-    OpenAtrio { url: String, app: Option<String>, ids: Vec<String> },
+    OpenAtrio { url: String, app: Option<String>, ids: Vec<String>, act: Option<poni_core::isla_notices::Act> },
 }
 
 /// A one-click action shown as a small pill inside a notice (doesn't expand).
@@ -205,6 +205,9 @@ pub enum InlineAction {
     WhatsNew,
     /// Open the app a notification came from (the notice's `OpenApp`).
     Open,
+    /// Dynamic Atrio: the notice's own action in Atrio (its `OpenAtrio`'s
+    /// `act`): tick the task, snooze, retry the post, or answer.
+    Atrio,
 }
 
 /// Whether this copy may read other apps' notifications (the Notifications
@@ -370,6 +373,9 @@ pub struct PageUiState {
     /// Dynamic Atrio: the Tasks page's field writes a quick note for Atrio's
     /// Notas instead of a task.
     pub task_note: bool,
+    /// The quick-note hotkey: the Tasks page's field takes the keyboard on
+    /// its next frame.
+    pub task_focus: bool,
     pub task_scroll: f32,
     pub shelf_scroll: f32,
     /// The Today page's list: how far it's scrolled (DIPs), the date clicked
@@ -554,9 +560,40 @@ pub struct OyenzaState {
     /// A short line under the Tasks page's list ("Nota guardada en Atrio"),
     /// whether it says something went wrong, and until when (mono seconds).
     pub tasks_flash: Option<(String, bool, f64)>,
+    /// The next post going out within three hours (with Atrio's notices),
+    /// for the closed island's countdown.
+    pub next_post: Option<poni_core::isla_notices::NextPost>,
+    /// The comment being answered on the Reply page.
+    pub reply: Option<ReplyDraft>,
     /// A quick note on its way to Atrio, and the last one saved (its id).
     pub note_saving: bool,
     pub last_note: Option<String>,
+}
+
+/// Dynamic Atrio: a comment answered from the island (`pages::reply`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ReplyDraft {
+    /// Atrio's comment id.
+    pub comment: String,
+    /// The notice's words: where ("Nuevo comentario en YouTube") and the
+    /// comment ("Ana: ¿Precio?").
+    pub title: String,
+    pub text: String,
+    /// The notice's address in Atrio, and its ids (read once answered).
+    pub url: String,
+    pub ids: Vec<String>,
+    pub input: String,
+    pub state: ReplyState,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum ReplyState {
+    #[default]
+    Writing,
+    Sending,
+    Sent,
+    /// Atrio's words, or a plain one.
+    Failed(String),
 }
 
 /// Dynamic Atrio: the island's Focus in Diseños' shared session
@@ -1062,6 +1099,8 @@ impl AppState {
             PageKind::Ielts => !st.ielts_on(),
             PageKind::Notes => !st.notes_on(),
             PageKind::Ai => !st.ai_usage_on(),
+            // Dynamic Atrio: the Reply page lasts one answer.
+            PageKind::Reply => true,
             p => st.tab_hidden(p),
         };
         if off {

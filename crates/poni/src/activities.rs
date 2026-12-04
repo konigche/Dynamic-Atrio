@@ -37,6 +37,9 @@ pub enum Activity {
     /// Meeting notes: Oyen listening (his head moving with the voices, the
     /// red dot and the time), then writing the notes.
     Notes,
+    /// Dynamic Atrio: the minutes before a scheduled post goes out
+    /// ("TikTok en 12 min"), while nothing else is live.
+    Post,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,6 +123,8 @@ const NOTES_W: f32 = 124.0;
 const NOTES_LONG_W: f32 = 140.0;
 const NOTES_WRITING_W: f32 = 170.0;
 const NOTES_HEAD_W: f32 = 24.0;
+/// The countdown to a post: the clock, then room for "Instagram en 15 min".
+const POST_W: f32 = 196.0;
 
 /// Modes with the same key share content (no cross-fade between them).
 pub fn content_key(m: &Mode) -> u32 {
@@ -133,6 +138,7 @@ pub fn content_key(m: &Mode) -> u32 {
         Mode::Activity(Activity::Recording) => 7,
         Mode::Activity(Activity::Download) => 8,
         Mode::Activity(Activity::Notes) => 9,
+        Mode::Activity(Activity::Post) => 15,
         Mode::Hud(t) => 10 + *t as u32,
         Mode::Notice => 20,
         Mode::Expanded(_) => 30,
@@ -199,8 +205,23 @@ pub fn current_activity(st: &AppState) -> Option<Activity> {
         // page has the details, so music and the timer keep the island;
         // they show while nothing else is live.
         _ if downloading(st) => Some(Activity::Download),
+        // Dynamic Atrio: a post about to go out, while nothing else is live.
+        _ if post_countdown(st).is_some() => Some(Activity::Post),
         _ => None,
     }
+}
+
+/// Dynamic Atrio: the network and minutes left before the next post goes
+/// out, in its last minutes (`isla_notices::COUNTDOWN_MIN`), while Atrio's
+/// notices are on (they bring it).
+pub fn post_countdown(st: &AppState) -> Option<(String, i64)> {
+    if crate::state::upstream_features() || !st.settings.atrio_notices {
+        return None;
+    }
+    let next = st.oyenza.next_post.as_ref()?;
+    let left = poni_core::isla_notices::minutes_left(next, st.unix)?;
+    let net = if next.network.is_empty() { "Tu post".to_string() } else { next.network.clone() };
+    Some((net, left))
 }
 
 /// Downloads wait or run (the Downloader add-on).
@@ -310,6 +331,7 @@ pub fn geom(m: &Mode, st: &AppState) -> Geom {
         Mode::Activity(Activity::Recording) => Geom::new(recording_w(st), 32.0, 15.0),
         Mode::Activity(Activity::Download) => Geom::new(if download_many(st) { DOWNLOAD_MANY_W } else { DOWNLOAD_W }, 32.0, 15.0),
         Mode::Activity(Activity::Notes) => Geom::new(notes_w(st), 32.0, 15.0),
+        Mode::Activity(Activity::Post) => Geom::new(POST_W, 32.0, 15.0),
         Mode::Hud(HudTag::Volume) => Geom::new(316.0, 40.0, 19.0),
         Mode::Hud(HudTag::Charging) | Mode::Hud(HudTag::LowBattery) => Geom::new(300.0, 40.0, 19.0),
         Mode::Hud(HudTag::Bluetooth) => Geom::new(336.0, 46.0, 22.0),
@@ -634,6 +656,15 @@ fn draw_activity(ui: &mut Ui, st: &mut AppState, a: Activity, body: Rect) {
         Activity::Recording => draw_recording(ui, st, body),
         Activity::Download => draw_download(ui, st, body),
         Activity::Notes => draw_notes(ui, st, body),
+        Activity::Post => {
+            // The clock, then "Instagram en 12 min" in the accent.
+            let Some((net, left)) = post_countdown(st) else { return };
+            let col = st.accent;
+            ui.c.icon(Icon::Clock, Rect::new(body.x + 14.0, cy - 8.0, 16.0, 16.0), col);
+            let text = format!("{net} en {left} min");
+            let ts = TextStyle::body().weight(Weight::Semibold).tabular().color(col);
+            ui.c.text(&text, Rect::new(body.x + 38.0, body.y, body.w - 38.0 - 14.0, body.h), &ts);
+        }
         Activity::MediaTimer => {
             // Art on the left; the ring sits right next to its countdown.
             art_or_icon(ui, st, art, playing);
@@ -946,6 +977,8 @@ fn inline_done(st: &AppState, a: InlineAction) -> bool {
         InlineAction::WhatsNew => st.notice.as_ref().is_some_and(|n| n.icon == Icon::Check),
         // Hide and Open take the notice away at once.
         InlineAction::Hide | InlineAction::Open => false,
+        // Dynamic Atrio: done once clicked (the app puts the check in the icon).
+        InlineAction::Atrio => st.notice.as_ref().is_some_and(|n| n.icon == Icon::Check),
     }
 }
 
@@ -995,6 +1028,19 @@ pub(crate) fn inline_look(st: &AppState, n: &Notice, a: InlineAction) -> (&'stat
         InlineAction::WhatsNew => ("Novedades", Some(Icon::Open), n.color),
         // Another app's notification: open that app.
         InlineAction::Open => ("Abrir", Some(Icon::Open), n.color),
+        // Dynamic Atrio: the notice's own action (its words and icon).
+        InlineAction::Atrio => match &n.action {
+            Some(crate::state::NoticeAction::OpenAtrio { act: Some(act), .. }) => {
+                let icon = match act {
+                    poni_core::isla_notices::Act::Done { .. } => Icon::Check,
+                    poni_core::isla_notices::Act::Snooze { .. } => Icon::Clock,
+                    poni_core::isla_notices::Act::Retry { .. } => Icon::Reset,
+                    poni_core::isla_notices::Act::Reply { .. } => Icon::Message,
+                };
+                (act.label(), Some(icon), n.color)
+            }
+            _ => ("Abrir", Some(Icon::Open), n.color),
+        },
         InlineAction::Hide => ("Ocultar", None, palette::TEXT_DIM),
     }
 }

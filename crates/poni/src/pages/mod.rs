@@ -23,6 +23,7 @@ pub mod notifications;
 pub mod oyenza;
 pub mod prayer;
 pub mod record;
+pub mod reply;
 pub mod script;
 pub mod settings;
 pub mod shelf;
@@ -100,6 +101,9 @@ pub enum PageKind {
     /// The "+" at the end of the tab row: features to switch on, each of
     /// which downloads only then (`poni_core::addons`).
     Addons,
+    /// Dynamic Atrio: answering a comment from a notice's Responder, never
+    /// in the tab row (`pages::reply`).
+    Reply,
     /// Behind the gear on the right of the header, never in the tab row.
     Settings,
 }
@@ -107,7 +111,7 @@ pub enum PageKind {
 impl PageKind {
     /// The tab row's order: the island's own pages, Oyenza, then the
     /// add-ons' pages and the "+".
-    pub const ALL: [PageKind; 20] = [
+    pub const ALL: [PageKind; 21] = [
         PageKind::Media,
         PageKind::Today,
         PageKind::Shelf,
@@ -127,6 +131,7 @@ impl PageKind {
         PageKind::Downloads,
         PageKind::Notifications,
         PageKind::Addons,
+        PageKind::Reply,
         PageKind::Settings,
     ];
 
@@ -151,6 +156,7 @@ impl PageKind {
             PageKind::Downloads => "downloads",
             PageKind::Notifications => "notifications",
             PageKind::Addons => "addons",
+            PageKind::Reply => "reply",
             PageKind::Settings => "settings",
         }
     }
@@ -182,6 +188,7 @@ impl PageKind {
             PageKind::Downloads => "Descargas",
             PageKind::Notifications => "Avisos",
             PageKind::Addons => "Complementos",
+            PageKind::Reply => "Responder",
             PageKind::Settings => "Ajustes",
         }
     }
@@ -207,6 +214,7 @@ impl PageKind {
             PageKind::Downloads => Icon::Download,
             PageKind::Notifications => Icon::Bell,
             PageKind::Addons => Icon::Addons,
+            PageKind::Reply => Icon::Message,
             PageKind::Settings => Icon::Gear,
         }
     }
@@ -221,9 +229,10 @@ impl PageKind {
         self.index()
     }
 
-    /// Has a tab in the header's row (Settings has the gear instead).
+    /// Has a tab in the header's row (Settings has the gear instead; Reply
+    /// opens only from a notice).
     pub fn tabbed(self) -> bool {
-        self != PageKind::Settings
+        !matches!(self, PageKind::Settings | PageKind::Reply)
     }
 
     /// The island's own pages, which Settings can take off the row, and
@@ -322,6 +331,7 @@ pub fn content_height(p: PageKind, st: &AppState) -> f32 {
         PageKind::Downloads => downloads::height(st),
         PageKind::Notifications => notifications::height(st),
         PageKind::Addons => addons::height(st),
+        PageKind::Reply => reply::height(st),
         PageKind::Settings => settings::height(st),
     }
 }
@@ -344,6 +354,7 @@ pub fn next_wake(page: PageKind, st: &AppState) -> Option<f64> {
         PageKind::Ielts => ielts::next_wake(st),
         PageKind::Notes => notes::next_wake(st),
         PageKind::Focus => focus::next_wake(st),
+        PageKind::Reply => reply::next_wake(st),
         _ => None,
     };
     // Oyen in the Oyenza tab (and beside the pin in his theme) blinks and
@@ -466,6 +477,7 @@ pub(crate) fn draw_page(ui: &mut Ui, st: &mut AppState, area: Rect, page: PageKi
         PageKind::Downloads => downloads::draw(ui, st, area),
         PageKind::Notifications => notifications::draw(ui, st, area),
         PageKind::Addons => addons::draw(ui, st, area),
+        PageKind::Reply => reply::draw(ui, st, area),
         PageKind::Settings => settings::draw(ui, st, area),
     }
 }

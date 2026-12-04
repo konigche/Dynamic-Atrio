@@ -37,6 +37,16 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.7.0",
+        date: "2026-12-04",
+        changes: &[
+            (Nuevo, "Los avisos de Atrio traen su botón: Hecha en un recordatorio de tarea, Posponer en uno de nota."),
+            (Nuevo, "Un post que falló se reintenta desde el aviso, y un comentario nuevo se responde desde la isla."),
+            (Nuevo, "En los últimos 15 minutos antes de un post programado, la isla cerrada cuenta los minutos."),
+            (Nuevo, "Ctrl+Alt+N abre una nota rápida para Atrio desde cualquier app."),
+        ],
+    },
+    Release {
         version: "0.6.0",
         date: "2026-12-04",
         changes: &[
