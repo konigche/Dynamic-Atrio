@@ -694,6 +694,8 @@ impl App {
         // Notifications only where Windows lets this copy read them (a package
         // identity: the Store copy, or the installed copy with installer/sparse).
         st.notify_can = crate::autostart::identity();
+        // Shelf files to Atrio's Biblioteca (services::upload, Windows only).
+        st.upload_can = true;
         let mode = Mode::Idle;
         let mut island = Island::new(activities::geom(&mode, &st));
         island.set_floating(pill::on(st.settings.theme).then_some(pill::TOP_GAP));
@@ -2416,6 +2418,60 @@ impl App {
         }
     }
 
+    /// A Shelf file on its way to the Biblioteca: the tile follows it, and the
+    /// end is a notice (done opens Atrio's Biblioteca).
+    fn on_upload(&mut self, ev: services::upload::UploadEvent) {
+        use poni_core::isla_upload::Up;
+        use services::upload::UploadEvent;
+        let (path, up) = match ev {
+            UploadEvent::Progress(p, f) => {
+                // A late progress after the end changes nothing.
+                if !matches!(self.st.uploads.get(&p), Some(Up::Sending(_))) {
+                    return;
+                }
+                (p, Up::Sending(f))
+            }
+            UploadEvent::Done(p) => (p, Up::Done),
+            UploadEvent::Failed(p, why) => (p, Up::Failed(why)),
+        };
+        let name = poni_core::isla_upload::file_name(&path).to_string();
+        let notice = match &up {
+            Up::Sending(_) => None,
+            Up::Done => Some(Notice {
+                icon: Icon::Upload,
+                color: palette::GREEN,
+                title: "En Biblioteca".into(),
+                title_dim: String::new(),
+                subtitle: name,
+                until: self.st.now + MAX_NOTICE_S,
+                action: Some(NoticeAction::OpenAtrio {
+                    url: poni_core::isla_notices::open_url(Some("/media")),
+                    app: poni_core::isla_notices::app_link(Some("/media")),
+                    ids: Vec::new(),
+                    act: None,
+                }),
+                inline: None,
+                reveal: None,
+            }),
+            Up::Failed(why) => Some(Notice {
+                icon: Icon::Upload,
+                color: palette::RED,
+                title: format!("No se subió {name}"),
+                title_dim: String::new(),
+                subtitle: why.clone(),
+                until: self.st.now + MAX_ALERT_S,
+                action: Some(NoticeAction::OpenPage(PageKind::Shelf)),
+                inline: None,
+                reveal: None,
+            }),
+        };
+        self.st.uploads.insert(path, up);
+        if let Some(n) = notice {
+            self.st.show_or_hold(n, self.fullscreen_hidden);
+        }
+        self.request_frame();
+    }
+
     fn on_max(&mut self, ev: services::max::MaxEvent) {
         use services::max::MaxEvent;
         if self.max.is_none() {
@@ -3044,6 +3100,7 @@ impl App {
             AppEvent::Paired(e) => self.on_paired(e),
             AppEvent::Oyenza(ev) => self.on_oyenza(ev),
             AppEvent::Max(ev) => self.on_max(ev),
+            AppEvent::Upload(ev) => self.on_upload(ev),
             AppEvent::Autostart(on) => self.st.ui.autostart = Some(on),
             AppEvent::Addon { id, status } => {
                 // A late report from before a switch-off doesn't bring it back.

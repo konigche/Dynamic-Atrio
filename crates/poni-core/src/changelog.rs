@@ -37,6 +37,14 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.10.0",
+        date: "2026-12-04",
+        changes: &[
+            (Nuevo, "Archivos: pasa el cursor sobre una imagen o un video y súbelo a la Biblioteca de Atrio con un clic."),
+            (Nuevo, "La tarjeta muestra cómo va la subida, y al terminar un aviso abre la Biblioteca."),
+        ],
+    },
+    Release {
         version: "0.9.0",
         date: "2026-12-04",
         changes: &[

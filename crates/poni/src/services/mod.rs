@@ -41,6 +41,7 @@ pub mod stocks;
 pub mod sysmon;
 pub mod sysstats;
 pub mod update;
+pub mod upload;
 pub mod usage;
 pub mod voice;
 pub mod ws;

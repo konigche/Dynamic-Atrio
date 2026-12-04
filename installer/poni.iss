@@ -3,7 +3,7 @@
 ; Releases ship installer/poni.nsi (NSIS); CI builds this one too as a check.
 ;
 ; Build after `cargo build -p poni --release`:
-;   iscc installer\poni.iss                      -> dist\Dynamic-Atrio-Setup-0.9.0.exe
+;   iscc installer\poni.iss                      -> dist\Dynamic-Atrio-Setup-0.10.0.exe
 ;   iscc /DAppVersion=0.2.0 installer\poni.iss   (another version)
 ;
 ; Per-user install: no admin rights and no UAC prompt. The app goes to
@@ -12,7 +12,7 @@
 ; %LOCALAPPDATA%\DynamicAtrio is removed).
 
 #ifndef AppVersion
-  #define AppVersion "0.9.0"
+  #define AppVersion "0.10.0"
 #endif
 #ifndef ExeSource
   #define ExeSource "..\target\release\poni.exe"

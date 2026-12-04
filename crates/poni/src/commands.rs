@@ -98,6 +98,8 @@ pub enum OyenzaCmd {
     MaxJob { file: Box<poni_core::isla_max::RenderFile>, health: poni_core::isla_max::Health, closed: bool, thumb: Option<(i64, std::path::PathBuf)> },
     /// Dynamic Atrio: the time in 3ds Max on the PC's last days.
     MaxWork { today: String, days: Vec<poni_core::isla_max::WorkDay> },
+    /// Dynamic Atrio: send this Shelf file to Atrio's Biblioteca (Windows).
+    Upload(String),
 }
 
 /// Requests for Notifications (`services::notifications`).

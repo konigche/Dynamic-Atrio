@@ -12,12 +12,12 @@
 use std::fmt;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use windows::core::{h, RuntimeType, HSTRING};
+use windows::core::{h, Interface, RuntimeType, HSTRING};
 use windows::Foundation::{AsyncOperationProgressHandler, AsyncOperationWithProgressCompletedHandler, AsyncStatus, IAsyncOperationWithProgress, Uri};
-use windows::Storage::Streams::{DataReader, DataWriter, IBuffer, UnicodeEncoding};
+use windows::Storage::Streams::{DataReader, DataWriter, IBuffer, IInputStream, UnicodeEncoding};
 use windows::Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior, HttpCookieUsageBehavior};
 use windows::Web::Http::Headers::HttpMediaTypeHeaderValue;
-use windows::Web::Http::{HttpBufferContent, HttpClient, HttpMethod, HttpProgress, HttpRequestMessage, HttpResponseMessage, HttpStringContent, IHttpContent};
+use windows::Web::Http::{HttpBufferContent, HttpClient, HttpMethod, HttpProgress, HttpRequestMessage, HttpResponseMessage, HttpStreamContent, HttpStringContent, IHttpContent};
 use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
 use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
@@ -257,6 +257,74 @@ impl Client {
         })();
         content.map_err(|e| other("could not set the request body", &e))?;
         let op = self.http.SendRequestAsync(&request).map_err(classify)?;
+        let resp = wait(&op, deadline)?;
+        let out = read_response(&resp, deadline);
+        let _ = resp.Close();
+        let _ = request.Close();
+        out
+    }
+}
+
+/// A big request body for [`Client::send_body`].
+pub enum Body {
+    /// Read from this stream as it goes out (a whole file), `len` bytes.
+    Stream(IInputStream, u64),
+    /// Already in memory (one part of a file).
+    Buffer(IBuffer),
+}
+
+impl Client {
+    /// `method` on `url` with a big body and its media type (Dynamic Atrio:
+    /// a Shelf file to Atrio's Biblioteca). `progress` hears the bytes sent so
+    /// far, on a thread-pool thread, while they go.
+    #[allow(clippy::too_many_arguments)]
+    pub fn send_body(
+        &self,
+        method: Method,
+        url: &str,
+        headers: &[(&str, &str)],
+        body: Body,
+        content_type: &str,
+        timeout: Duration,
+        mut progress: impl FnMut(u64) + Send + 'static,
+    ) -> Result<Response, FetchError> {
+        let deadline = Instant::now() + timeout;
+        let uri = Uri::CreateUri(&HSTRING::from(url)).map_err(|e| other("invalid URL", &e))?;
+        let method = match method {
+            Method::Get => HttpMethod::Get(),
+            Method::Post => HttpMethod::Post(),
+            Method::Put => HttpMethod::Put(),
+            Method::Delete => HttpMethod::Delete(),
+        }
+        .map_err(|e| other("could not create a request", &e))?;
+        let request = HttpRequestMessage::Create(&method, &uri).map_err(|e| other("could not create a request", &e))?;
+        let request_headers = request.Headers().map_err(|e| other("could not set request headers", &e))?;
+        for (name, value) in headers {
+            if !request_headers.TryAppendWithoutValidation(&HSTRING::from(*name), &HSTRING::from(*value)).unwrap_or(false) {
+                return Err(FetchError::Other(format!("could not set the {name} header")));
+            }
+        }
+        let content = (|| -> windows::core::Result<()> {
+            let content: IHttpContent = match &body {
+                Body::Stream(stream, len) => {
+                    let c = HttpStreamContent::CreateFromInputStream(stream)?;
+                    // A stream has no length of its own; Atrio reads the size from this header.
+                    let len = windows::Foundation::PropertyValue::CreateUInt64(*len)?.cast::<windows::Foundation::IReference<u64>>()?;
+                    c.Headers()?.SetContentLength(&len)?;
+                    c.cast()?
+                }
+                Body::Buffer(buf) => HttpBufferContent::CreateFromBuffer(buf)?.cast()?,
+            };
+            content.Headers()?.SetContentType(&HttpMediaTypeHeaderValue::Create(&HSTRING::from(content_type))?)?;
+            request.SetContent(&content)
+        })();
+        content.map_err(|e| other("could not set the request body", &e))?;
+        let op = self.http.SendRequestAsync(&request).map_err(classify)?;
+        let report = AsyncOperationProgressHandler::<HttpResponseMessage, HttpProgress>::new(move |_, p| {
+            progress(p.BytesSent);
+            Ok(())
+        });
+        let _ = op.SetProgress(&report);
         let resp = wait(&op, deadline)?;
         let out = read_response(&resp, deadline);
         let _ = resp.Close();

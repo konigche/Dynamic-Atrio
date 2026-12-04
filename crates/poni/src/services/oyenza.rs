@@ -537,6 +537,20 @@ impl Worker {
                     self.max_jobs.entry(job).or_default().out = Some((*file, health, closed, thumb));
                 }
             }
+            OyenzaCmd::Upload(path) => {
+                // On a thread of its own: a big file takes minutes, and the
+                // notices and 3ds Max keep going meanwhile.
+                #[cfg(windows)]
+                match self.link.as_ref() {
+                    Some(l) => crate::services::upload::start(self.sink.clone(), l.key.clone(), path),
+                    None => {
+                        let why = poni_core::isla_upload::failure_words(Some(401), None);
+                        self.sink.send(crate::events::AppEvent::Upload(crate::services::upload::UploadEvent::Failed(path, why)));
+                    }
+                }
+                #[cfg(not(windows))]
+                let _ = path;
+            }
             OyenzaCmd::MaxWork { today, days } => {
                 if self.link.is_some() {
                     self.max_work = Some(isla_max::work_body(&today, &days));
