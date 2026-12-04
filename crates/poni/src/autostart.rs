@@ -87,6 +87,39 @@ pub fn set_enabled(on: bool) -> Result<()> {
     res
 }
 
+/// Dynamic Atrio: with "Start with Windows" on, the Run value names the copy
+/// that started last (a newer exe opened from Downloads replaces the one
+/// that was there). Two registry reads at start, and a write only when it changed.
+pub fn follow_this_copy() {
+    if packaged() || !is_enabled() {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let exe = exe.to_string_lossy();
+    if run_value().is_some_and(|v| crate::instance::same_path(&v, &exe)) {
+        return;
+    }
+    match set_enabled(true) {
+        Ok(()) => crate::pinfo!("autostart: now opens {exe}"),
+        Err(e) => crate::pwarn!("autostart: couldn't point it at this copy: {e}"),
+    }
+}
+
+fn run_value() -> Option<String> {
+    let key = open_run_key(KEY_READ).ok()?;
+    let mut buf = vec![0u16; 1024];
+    let mut size = (buf.len() * 2) as u32;
+    let ok = unsafe { RegQueryValueExW(key, VALUE, None, None, Some(buf.as_mut_ptr() as *mut u8), Some(&mut size)) }.is_ok();
+    unsafe {
+        let _ = RegCloseKey(key);
+    }
+    if !ok {
+        return None;
+    }
+    let n = (size as usize / 2).min(buf.len());
+    Some(String::from_utf16_lossy(&buf[..n]).trim_end_matches('\0').to_string())
+}
+
 /// How "Start with Windows" works in this copy, for the self-test report.
 /// Err when the Store build can't reach its startup task.
 pub fn describe() -> std::result::Result<String, String> {

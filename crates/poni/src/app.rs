@@ -139,9 +139,14 @@ pub fn main_entry() -> i32 {
     // Single instance (the self-test may run next to a normal instance).
     let mutex_name = if selftest_dir.is_some() { w!("Local\\DynamicAtrio.Island.SelfTest") } else { w!("Local\\DynamicAtrio.Island") };
     let _mutex = unsafe { CreateMutexW(None, true, mutex_name) };
-    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+    // Dynamic Atrio: another copy (a newer exe just opened) takes the running one's place.
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS && (selftest_dir.is_some() || !crate::instance::take_over()) {
         pinfo!("another instance is running; exiting");
         return 0;
+    }
+    // Start with Windows opens the copy that ran last.
+    if selftest_dir.is_none() {
+        crate::autostart::follow_this_copy();
     }
     if let Err(e) = unsafe { OleInitialize(None) } {
         perror!("OleInitialize failed: {e}");
@@ -1124,8 +1129,8 @@ impl App {
                     shell::open_app(&id);
                     opened = true;
                 }
-                Some(NoticeAction::OpenAtrio { url, ids }) => {
-                    shell::open(&url);
+                Some(NoticeAction::OpenAtrio { url, app, ids }) => {
+                    shell::open_atrio(app, url);
                     self.oyenza(OyenzaCmd::NoticeRead(ids));
                     opened = true;
                 }
@@ -2093,7 +2098,7 @@ impl App {
                 // browser with the code filled in (only an Atrio page, never another link).
                 let atrio = !crate::state::upstream_features();
                 if atrio && poni_core::agenda::open_ok(&url) {
-                    shell::open(&url);
+                    shell::open_atrio(poni_core::isla_notices::app_link_for(&url), url.clone());
                 }
                 self.st.oyenza.link = OyenzaLink::Connecting { code, url, until: now + expires_in_s as f64 };
                 // Keep the code on screen while the person goes to Atrio.
@@ -2316,6 +2321,7 @@ impl App {
         let color = if items.iter().any(|i| i.urgent()) { palette::RED } else { ATRIO_GOLD };
         let action = NoticeAction::OpenAtrio {
             url: poni_core::isla_notices::open_url(first.url.as_deref()),
+            app: poni_core::isla_notices::app_link(first.url.as_deref()),
             ids: items.iter().map(|i| i.id.clone()).collect(),
         };
         let notice = Notice {
@@ -2573,7 +2579,8 @@ impl App {
             OyenzaSignIn => self.oyenza(OyenzaCmd::SignIn),
             OyenzaCancel => self.oyenza(OyenzaCmd::Cancel),
             OyenzaDisconnect => self.oyenza(OyenzaCmd::Disconnect),
-            OyenzaOpen => shell::open(if crate::state::upstream_features() { oyenza::WEB } else { oyenza::ATRIO }),
+            OyenzaOpen if crate::state::upstream_features() => shell::open(oyenza::WEB),
+            OyenzaOpen => shell::open_atrio(poni_core::isla_notices::app_link(None), oyenza::ATRIO.into()),
             // "Update to x…": the island opens on the Update sheet.
             Update => {
                 self.st.open_update();
@@ -4386,8 +4393,8 @@ impl App {
             match self.st.notice.take().and_then(|n| n.action) {
                 Some(NoticeAction::OpenApp(id)) => shell::open_app(&id),
                 // Atrio's notice: its page in Atrio, and it's read.
-                Some(NoticeAction::OpenAtrio { url, ids }) => {
-                    shell::open(&url);
+                Some(NoticeAction::OpenAtrio { url, app, ids }) => {
+                    shell::open_atrio(app, url);
                     self.oyenza(OyenzaCmd::NoticeRead(ids));
                 }
                 _ => {}
@@ -5064,7 +5071,11 @@ impl App {
                 }
                 Command::Collapse => self.collapse(),
                 Command::Play(s) => services::sound::play(s),
-                Command::OpenUrl(u) => shell::open(&u),
+                // Dynamic Atrio: Atrio's own pages open in the installed app when there is one.
+                Command::OpenUrl(u) => match poni_core::isla_notices::app_link_for(&u).filter(|_| !crate::state::upstream_features()) {
+                    Some(app) => shell::open_atrio(Some(app), u),
+                    None => shell::open(&u),
+                },
                 Command::Update => self.update_now(),
                 Command::CheckForUpdates => self.check_for_updates(),
                 Command::InstallOnNextStart => {

@@ -18,6 +18,8 @@
 //! of an id only; the AI tab's Sign in: the Claude app's own `claude://`
 //! link ([`open_claude_app`]) and a service's sign-in command in a console
 //! window ([`run_in_console`]), its program checked, its arguments fixed.
+//! Dynamic Atrio: an Atrio page in the installed Atrio app, `web+atrio:`
+//! and URL-safe characters only, when Windows has that protocol ([`open_atrio`]).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use windows::core::{w, HSTRING};
@@ -120,6 +122,42 @@ pub fn open_app(app_id: &str) {
 /// Open the Claude app through its own link, `claude://` (asynchronously):
 /// the AI tab's Sign in, used once the app's settings are on this PC, so
 /// the link has the app to go to. It signs Claude Code in.
+/// Dynamic Atrio: an Atrio page from a notice. With Atrio installed as an
+/// app, its window (`web+atrio:`, registered by Chrome or Edge from Atrio's
+/// manifest); else `web` (https, through [`open`]). `app` is checked to be
+/// that fixed scheme and URL-safe characters only.
+pub fn open_atrio(app: Option<String>, web: String) {
+    let ok = |a: &str| {
+        a.strip_prefix(poni_core::isla_notices::APP_PROTOCOL).and_then(|r| r.strip_prefix(":/")).is_some()
+            && a.chars().all(|c| c.is_ascii_alphanumeric() || "/?=&-_.~%:+,".contains(c))
+    };
+    let Some(app) = app.filter(|a| ok(a) && protocol_registered(poni_core::isla_notices::APP_PROTOCOL)) else {
+        return open(&web);
+    };
+    run("open", move || {
+        let t = HSTRING::from(app.as_str());
+        let r = unsafe { ShellExecuteW(None, w!("open"), &t, None, None, SW_SHOWNORMAL) };
+        if (r.0 as isize) <= 32 {
+            crate::pwarn!("open failed ({}): {}", r.0 as isize, for_log(&app));
+        }
+    });
+}
+
+/// A URL protocol some app registered with Windows (HKEY_CLASSES_ROOT\<name>
+/// with its "URL Protocol" value): one registry read.
+fn protocol_registered(name: &str) -> bool {
+    use windows::Win32::System::Registry::{RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CLASSES_ROOT, KEY_READ};
+    let mut key = HKEY::default();
+    if unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, &HSTRING::from(name), 0, KEY_READ, &mut key) }.is_err() {
+        return false;
+    }
+    let ok = unsafe { RegQueryValueExW(key, w!("URL Protocol"), None, None, None, None) }.is_ok();
+    unsafe {
+        let _ = RegCloseKey(key);
+    }
+    ok
+}
+
 pub fn open_claude_app() {
     run("open", || {
         let r = unsafe { ShellExecuteW(None, w!("open"), w!("claude://"), None, None, SW_SHOWNORMAL) };

@@ -27,6 +27,8 @@ mod app;
 #[cfg(windows)]
 mod autostart;
 #[cfg(windows)]
+mod instance;
+#[cfg(windows)]
 mod clock;
 #[cfg(any(windows, target_os = "macos"))]
 mod commands;
