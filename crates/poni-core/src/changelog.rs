@@ -37,6 +37,15 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.5.0",
+        date: "2026-12-04",
+        changes: &[
+            (Nuevo, "Tus avisos de Atrio llegan a la isla, según tus ajustes de notificaciones y No molestar."),
+            (Nuevo, "Un clic en el aviso abre su página en Atrio y lo marca como leído en todos tus dispositivos."),
+            (Mejora, "Interruptor Avisos de Atrio en Ajustes > General."),
+        ],
+    },
+    Release {
         version: "0.4.0",
         date: "2026-12-03",
         changes: &[

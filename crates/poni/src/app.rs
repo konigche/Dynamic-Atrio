@@ -75,6 +75,9 @@ const HOTKEY_PEEK: i32 = 1;
 const HOTKEY_SCRIPT: i32 = 2;
 /// Ctrl+Alt+H: hide the island completely, or bring it back (Dynamic Atrio).
 const HOTKEY_HIDE: i32 = 3;
+/// Atrio's notices: how long one shows on the island, and Atrio's gold (its mark).
+const ATRIO_NOTICE_S: f64 = 8.0;
+const ATRIO_GOLD: Color = Color::hex(0xE9B95A);
 /// Record pressed: how long the Record page says "Opening the recorder"
 /// without word from it (a cold start of the recorder takes a few seconds).
 const REC_OPENING_S: f64 = 15.0;
@@ -1121,6 +1124,11 @@ impl App {
                     shell::open_app(&id);
                     opened = true;
                 }
+                Some(NoticeAction::OpenAtrio { url, ids }) => {
+                    shell::open(&url);
+                    self.oyenza(OyenzaCmd::NoticeRead(ids));
+                    opened = true;
+                }
                 None => {}
             }
         }
@@ -2013,6 +2021,7 @@ impl App {
             today: self.today_watch,
             health: self.st.health_on(),
             focus: self.focus_watch,
+            notices: self.st.settings.atrio_notices && !crate::state::upstream_features(),
         }
     }
 
@@ -2173,6 +2182,9 @@ impl App {
             OyenzaEvent::FocusLiveTaken(id) => pages::focus::on_taken_away(&mut self.st, &id, None),
             OyenzaEvent::FocusTaken(remote) => pages::focus::on_take(&mut self.st, Some(remote)),
             OyenzaEvent::FocusTakeFailed => pages::focus::on_take(&mut self.st, None),
+            // Asked before the switch went off: they stay out.
+            OyenzaEvent::Notices(items) if self.st.settings.atrio_notices => self.atrio_notice(&items),
+            OyenzaEvent::Notices(_) => {}
             // Steps asked for before Health was switched off stay out.
             OyenzaEvent::Health(next) if self.st.health_on() => {
                 if let Some(steps) = self.st.take_health(next) {
@@ -2287,6 +2299,40 @@ impl App {
         self.st.show_or_hold(notice, self.fullscreen_hidden);
     }
 
+    /// Atrio's new notices on the island (newest first; several say how
+    /// many). A click opens the newest's page in Atrio and marks them read.
+    fn atrio_notice(&mut self, items: &[poni_core::isla_notices::Item]) {
+        let Some((title, subtitle)) = poni_core::isla_notices::say(items) else { return };
+        let first = &items[0];
+        let icon = match first.section.as_str() {
+            "tareas" => Icon::ListChecks,
+            "notas" => Icon::Notes,
+            "agenda" => Icon::Calendar,
+            "bandeja" => Icon::Message,
+            "analitica" => Icon::Stocks,
+            _ => Icon::Bell,
+        };
+        // Urgent ones (a failed post, a deadline) in red; the rest in Atrio's gold.
+        let color = if items.iter().any(|i| i.urgent()) { palette::RED } else { ATRIO_GOLD };
+        let action = NoticeAction::OpenAtrio {
+            url: poni_core::isla_notices::open_url(first.url.as_deref()),
+            ids: items.iter().map(|i| i.id.clone()).collect(),
+        };
+        let notice = Notice {
+            icon,
+            color,
+            title,
+            title_dim: String::new(),
+            subtitle,
+            until: self.st.now + ATRIO_NOTICE_S,
+            action: Some(action),
+            inline: Some(InlineAction::Open),
+            reveal: None,
+        };
+        self.st.show_or_hold(notice, self.fullscreen_hidden);
+        self.request_frame();
+    }
+
     fn show_held_notice(&mut self, now: f64) {
         if let Some((mut n, at)) = self.st.oyenza.held.take() {
             if now - at <= oyenza::HELD_MAX_S {
@@ -2399,6 +2445,10 @@ impl App {
         let notes_id = poni_core::addons::MEETING_NOTES.id;
         if before.addon_on(notes_id) && !self.st.settings.addon_on(notes_id) {
             self.notes_off();
+        }
+        // Atrio's notices on or off: the worker asks for them only while on.
+        if before.atrio_notices != self.st.settings.atrio_notices {
+            self.tell_oyenza_activity();
         }
         // Health on or off: the Oyenza worker asks for the steps only while
         // it's on, and off forgets the ones it had.
@@ -4333,8 +4383,14 @@ impl App {
         self.refresh_time();
         if a == InlineAction::Open {
             // Another app's notification: that app opens and the notice goes.
-            if let Some(Notice { action: Some(NoticeAction::OpenApp(id)), .. }) = self.st.notice.take() {
-                shell::open_app(&id);
+            match self.st.notice.take().and_then(|n| n.action) {
+                Some(NoticeAction::OpenApp(id)) => shell::open_app(&id),
+                // Atrio's notice: its page in Atrio, and it's read.
+                Some(NoticeAction::OpenAtrio { url, ids }) => {
+                    shell::open(&url);
+                    self.oyenza(OyenzaCmd::NoticeRead(ids));
+                }
+                _ => {}
             }
             return;
         }

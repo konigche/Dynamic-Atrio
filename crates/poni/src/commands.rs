@@ -79,6 +79,8 @@ pub enum OyenzaCmd {
     FocusLive(poni_core::isla_focus::Live),
     /// Dynamic Atrio: take over the session running on another device.
     FocusTake(String),
+    /// Dynamic Atrio: notices opened from the island: mark them read in Atrio.
+    NoticeRead(Vec<String>),
 }
 
 /// Requests for Notifications (`services::notifications`).

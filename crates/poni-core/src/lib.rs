@@ -22,6 +22,7 @@ pub mod health;
 pub mod hijri;
 pub mod changelog;
 pub mod ielts;
+pub mod isla_notices;
 pub mod isla_focus;
 pub mod look;
 pub mod lrc;
