@@ -42,6 +42,7 @@ use crate::services::http::{Client, FetchError, Method, MtaGuard, Response};
 use poni_core::agenda;
 use poni_core::health::HealthSnapshot;
 use poni_core::isla_focus::{self, Block, Live, Sent};
+use poni_core::isla_notices;
 use poni_core::oyenza::{self, Claim, Link};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -124,6 +125,9 @@ pub struct Activity {
     /// Dynamic Atrio: the Focus page is on screen: Diseños' shared session is
     /// asked for every `isla_focus::LIVE_POLL_S`.
     pub focus: bool,
+    /// Dynamic Atrio: the "Avisos de Atrio" switch is on: Atrio's notices are
+    /// asked for every `isla_notices::POLL_S` while the PC is in use.
+    pub notices: bool,
 }
 
 #[derive(Default)]
@@ -210,6 +214,10 @@ struct Worker {
     /// The shared session, asked while the Focus page is open.
     next_live: Instant,
     was_focus: bool,
+    /// Atrio's notices: the next ask, and Atrio's clock at the last answer
+    /// (the next ask's `since`; none after signing in).
+    next_notices: Instant,
+    notices_since: Option<i64>,
 }
 
 /// What waits to reach Atrio, in order (a block goes before its session's end).
@@ -252,6 +260,8 @@ fn worker_main(shared: Arc<Shared>, sink: EventSink) {
         focus_fails: 0,
         next_live: now,
         was_focus: false,
+        next_notices: now,
+        notices_since: None,
     };
     w.restore();
     loop {
@@ -312,8 +322,10 @@ impl Worker {
     fn next_due(&mut self, a: Activity) -> Option<Instant> {
         let now = Instant::now();
         if a.in_use && !self.was_in_use {
-            // Back from a lock or a dark display: one look at once.
+            // Back from a lock or a dark display: one look at once (notices
+            // that came meanwhile show now).
             self.next_money = now;
+            self.next_notices = now;
         }
         self.was_in_use = a.in_use;
         if a.watching && !self.was_watching {
@@ -365,6 +377,9 @@ impl Worker {
             if a.focus {
                 consider(self.next_live);
             }
+            if a.notices {
+                consider(self.next_notices);
+            }
         }
         if self.revoke.is_some() && a.in_use {
             consider(self.next_revoke);
@@ -414,6 +429,7 @@ impl Worker {
                 self.queue_focus(FocusOut::Live(live));
             }
             OyenzaCmd::FocusTake(id) => self.take_live(&id),
+            OyenzaCmd::NoticeRead(ids) => self.notice_read(&ids),
             OyenzaCmd::CheckPro => {
                 let now = Instant::now();
                 if self.link.is_some() && self.pro_asked.is_none_or(|t| now - t >= REFRESH_GAP) {
@@ -457,6 +473,12 @@ impl Worker {
         if self.link.is_some() && a.in_use && a.focus && Instant::now() >= self.next_live {
             self.next_live = Instant::now() + Duration::from_secs(isla_focus::LIVE_POLL_S);
             self.get_live();
+        }
+        if self.link.is_some() && a.in_use && a.notices && Instant::now() >= self.next_notices {
+            // Battery saver: every 5 minutes instead of every minute.
+            let every = if a.saver { isla_notices::SAVER_POLL_S } else { isla_notices::POLL_S };
+            self.next_notices = Instant::now() + Duration::from_secs(every);
+            self.get_notices();
         }
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();
@@ -516,6 +538,8 @@ impl Worker {
                 self.link = Some(link);
                 self.cursor = None;
                 self.activity_cursor = None;
+                self.notices_since = None;
+                self.next_notices = now;
                 self.fails = 0;
                 self.next_money = now;
                 self.next_bills = now;
@@ -584,6 +608,7 @@ impl Worker {
     fn forget(&mut self) {
         self.link = None;
         self.cursor = None;
+        self.notices_since = None;
         self.activity_cursor = None;
         self.activity_today.clear();
         self.health_asked = None;
@@ -870,6 +895,38 @@ impl Worker {
             },
             Ok(r) if r.status == 401 => self.signed_out_by_server(),
             _ => self.send(OyenzaEvent::FocusTakeFailed),
+        }
+    }
+
+    /// Atrio's unread notices that would interrupt the person now (Atrio
+    /// applies their sections and No molestar), newer than the last answer.
+    fn get_notices(&mut self) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        match self.call(Method::Get, &isla_notices::url(self.notices_since), Some(&key), None, TIMEOUT) {
+            Ok(r) if r.status == 200 => {
+                if let Some(a) = isla_notices::parse(&r.body) {
+                    self.notices_since = Some(a.now);
+                    if !a.items.is_empty() {
+                        self.send(OyenzaEvent::Notices(a.items));
+                    }
+                }
+            }
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            // An Atrio from before the island's notices (404), or a passing
+            // failure: the next ask covers the gap (`since` stays).
+            _ => {}
+        }
+    }
+
+    /// A notice was opened from the island: Atrio marks it read everywhere.
+    fn notice_read(&mut self, ids: &[String]) {
+        if ids.is_empty() {
+            return;
+        }
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        match self.call(Method::Post, &isla_notices::read_url(), Some(&key), Some(&isla_notices::read_body(ids)), TIMEOUT) {
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            _ => {}
         }
     }
 

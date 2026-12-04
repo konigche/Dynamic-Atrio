@@ -135,6 +135,8 @@ pub enum OyenzaEvent {
     FocusTaken(poni_core::isla_focus::Remote),
     /// Taking over didn't work (it ended, or no connection).
     FocusTakeFailed,
+    /// Atrio's new notices to show (newest first).
+    Notices(Vec<poni_core::isla_notices::Item>),
     /// Signed out: from the tray, or by the server (disconnected in oyenza.app).
     Disconnected { by_server: bool },
 }

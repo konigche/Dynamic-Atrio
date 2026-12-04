@@ -154,6 +154,9 @@ pub struct Settings {
     /// to Soniox while it is recorded, and the words show as people talk.
     /// Off until the person turns it on (`poni_core::notes_live`).
     pub notes_live: bool,
+    /// Dynamic Atrio: Atrio's notices show on the island while signed in
+    /// (`isla_notices`). On by default; the switch is in Settings > General.
+    pub atrio_notices: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -307,6 +310,7 @@ impl Default for Settings {
             notifications: crate::notifications::NotificationSettings::default(),
             ielts_spice: Spice::default(),
             notes_live: false,
+            atrio_notices: true,
         }
     }
 }
