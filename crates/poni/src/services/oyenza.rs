@@ -28,6 +28,10 @@
 //!   once in 30 seconds) and every 5 minutes while it stays on screen, and
 //!   never otherwise; a server without it (404) or with it paused (503) is
 //!   asked again only after half an hour. It goes to the island only;
+//! - Dynamic Atrio: Atrio's tasks when the Tasks page opens (at most every
+//!   `isla_tasks::OPEN_GAP_S`) and every `isla_tasks::POLL_S` while it stays
+//!   on screen, and never otherwise; ticks, new tasks and quick notes go
+//!   when typed;
 //! - failures back off to 1, 2, 4 … 15 minutes, honouring `Retry-After`;
 //! - a 401 means the key was disconnected in oyenza.app (or ran out): the key
 //!   is deleted and the island says so once.
@@ -43,6 +47,7 @@ use poni_core::agenda;
 use poni_core::health::HealthSnapshot;
 use poni_core::isla_focus::{self, Block, Live, Sent};
 use poni_core::isla_notices;
+use poni_core::isla_tasks;
 use poni_core::oyenza::{self, Claim, Link};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -128,6 +133,8 @@ pub struct Activity {
     /// Dynamic Atrio: the "Avisos de Atrio" switch is on: Atrio's notices are
     /// asked for every `isla_notices::POLL_S` while the PC is in use.
     pub notices: bool,
+    /// Dynamic Atrio: the Tasks page shows Atrio's tasks and is on screen.
+    pub tasks: bool,
 }
 
 #[derive(Default)]
@@ -218,6 +225,10 @@ struct Worker {
     /// (the next ask's `since`; none after signing in).
     next_notices: Instant,
     notices_since: Option<i64>,
+    /// Atrio's tasks: the next ask while the Tasks page is open, and the last.
+    next_tasks: Instant,
+    tasks_asked: Option<Instant>,
+    was_tasks: bool,
 }
 
 /// What waits to reach Atrio, in order (a block goes before its session's end).
@@ -262,6 +273,9 @@ fn worker_main(shared: Arc<Shared>, sink: EventSink) {
         was_focus: false,
         next_notices: now,
         notices_since: None,
+        next_tasks: now,
+        tasks_asked: None,
+        was_tasks: false,
     };
     w.restore();
     loop {
@@ -343,6 +357,12 @@ impl Worker {
             self.next_live = now;
         }
         self.was_focus = a.focus;
+        if a.tasks && !self.was_tasks {
+            // The page just opened: the tasks now, unless they were just asked for.
+            let gap = Duration::from_secs(isla_tasks::OPEN_GAP_S);
+            self.next_tasks = self.next_tasks.min(self.tasks_asked.map_or(now, |t| (t + gap).max(now)));
+        }
+        self.was_tasks = a.tasks;
         let mut next: Option<Instant> = None;
         let mut consider = |t: Instant| next = Some(next.map_or(t, |n| n.min(t)));
         if let Some(p) = &self.pending {
@@ -379,6 +399,9 @@ impl Worker {
             }
             if a.notices {
                 consider(self.next_notices);
+            }
+            if a.tasks {
+                consider(self.next_tasks);
             }
         }
         if self.revoke.is_some() && a.in_use {
@@ -430,6 +453,9 @@ impl Worker {
             }
             OyenzaCmd::FocusTake(id) => self.take_live(&id),
             OyenzaCmd::NoticeRead(ids) => self.notice_read(&ids),
+            OyenzaCmd::TaskDone { id, done } => self.task_done(id, done),
+            OyenzaCmd::TaskAdd { local, title } => self.task_add(local, title),
+            OyenzaCmd::AtrioNote(text) => self.atrio_note(text),
             OyenzaCmd::CheckPro => {
                 let now = Instant::now();
                 if self.link.is_some() && self.pro_asked.is_none_or(|t| now - t >= REFRESH_GAP) {
@@ -479,6 +505,9 @@ impl Worker {
             let every = if a.saver { isla_notices::SAVER_POLL_S } else { isla_notices::POLL_S };
             self.next_notices = Instant::now() + Duration::from_secs(every);
             self.get_notices();
+        }
+        if self.link.is_some() && a.in_use && a.tasks && Instant::now() >= self.next_tasks {
+            self.get_tasks();
         }
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();
@@ -609,6 +638,8 @@ impl Worker {
         self.link = None;
         self.cursor = None;
         self.notices_since = None;
+        self.tasks_asked = None;
+        self.next_tasks = Instant::now();
         self.activity_cursor = None;
         self.activity_today.clear();
         self.health_asked = None;
@@ -927,6 +958,107 @@ impl Worker {
         match self.call(Method::Post, &isla_notices::read_url(), Some(&key), Some(&isla_notices::read_body(ids)), TIMEOUT) {
             Ok(r) if r.status == 401 => self.signed_out_by_server(),
             _ => {}
+        }
+    }
+
+    // ------------------------------------------------------------ Atrio's tasks
+
+    /// Atrio's tasks for the Tasks page (it is open).
+    fn get_tasks(&mut self) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        let now = Instant::now();
+        self.tasks_asked = Some(now);
+        self.next_tasks = now + Duration::from_secs(isla_tasks::POLL_S);
+        match self.call(Method::Get, &isla_tasks::list_url(), Some(&key), None, TIMEOUT) {
+            Ok(r) if r.status == 200 => match isla_tasks::parse_list(&r.body) {
+                Some(tasks) => self.send(OyenzaEvent::Tasks(tasks)),
+                None => self.send(OyenzaEvent::TasksFailed),
+            },
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            // An Atrio without tasks for this key: asked again much later.
+            Ok(r) if r.status == 403 || r.status == 404 => {
+                self.next_tasks = Instant::now() + Duration::from_secs(isla_tasks::UNAVAILABLE_S);
+                self.send(OyenzaEvent::TasksUnavailable);
+            }
+            Ok(r) => {
+                crate::pwarn!("atrio: tasks not read (HTTP {})", r.status);
+                self.send(OyenzaEvent::TasksFailed);
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: tasks not read ({e})");
+                self.send(OyenzaEvent::TasksFailed);
+            }
+        }
+    }
+
+    fn task_done(&mut self, id: String, done: bool) {
+        let (Some(key), Some(url)) = (self.link.as_ref().map(|l| l.key.clone()), isla_tasks::task_url(&id)) else {
+            self.send(OyenzaEvent::TaskSaveFailed(id));
+            return;
+        };
+        match self.call(Method::Put, &url, Some(&key), Some(&isla_tasks::done_body(done)), TIMEOUT) {
+            Ok(r) if r.status == 200 => self.send(OyenzaEvent::TaskSaved(id)),
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            Ok(r) => {
+                crate::pwarn!("atrio: task tick not saved (HTTP {})", r.status);
+                self.send(OyenzaEvent::TaskSaveFailed(id));
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: task tick not sent ({e})");
+                self.send(OyenzaEvent::TaskSaveFailed(id));
+            }
+        }
+    }
+
+    fn task_add(&mut self, local: u64, title: String) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else {
+            self.send(OyenzaEvent::TaskAddFailed(local));
+            return;
+        };
+        let body = isla_tasks::add_body(&title, &local_day_now());
+        match self.call(Method::Post, &isla_tasks::list_url(), Some(&key), Some(&body), TIMEOUT) {
+            Ok(r) if r.status == 201 || r.status == 200 => match isla_tasks::parse_task(&r.body) {
+                Some(task) => self.send(OyenzaEvent::TaskAdded { local, task }),
+                None => {
+                    // Saved, but the answer doesn't read: the next ask shows it.
+                    self.send(OyenzaEvent::TaskAddFailed(local));
+                    self.next_tasks = Instant::now();
+                }
+            },
+            Ok(r) if r.status == 401 => {
+                self.send(OyenzaEvent::TaskAddFailed(local));
+                self.signed_out_by_server();
+            }
+            Ok(r) => {
+                crate::pwarn!("atrio: task not added (HTTP {})", r.status);
+                self.send(OyenzaEvent::TaskAddFailed(local));
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: task not sent ({e})");
+                self.send(OyenzaEvent::TaskAddFailed(local));
+            }
+        }
+    }
+
+    fn atrio_note(&mut self, text: String) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else {
+            self.send(OyenzaEvent::AtrioNoteFailed(text));
+            return;
+        };
+        match self.call(Method::Post, &isla_tasks::notes_url(), Some(&key), Some(&isla_tasks::note_body(&text)), TIMEOUT) {
+            Ok(r) if r.status == 201 || r.status == 200 => self.send(OyenzaEvent::AtrioNoteSaved(isla_tasks::parse_note_id(&r.body))),
+            Ok(r) if r.status == 401 => {
+                self.send(OyenzaEvent::AtrioNoteFailed(text));
+                self.signed_out_by_server();
+            }
+            Ok(r) => {
+                crate::pwarn!("atrio: quick note not saved (HTTP {})", r.status);
+                self.send(OyenzaEvent::AtrioNoteFailed(text));
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: quick note not sent ({e})");
+                self.send(OyenzaEvent::AtrioNoteFailed(text));
+            }
         }
     }
 

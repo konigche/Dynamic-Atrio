@@ -497,6 +497,8 @@ pub struct App {
     today_watch: bool,
     /// Dynamic Atrio: the Focus page is on screen (Diseños' session is asked for).
     focus_watch: bool,
+    /// The Tasks page shows Atrio's tasks and is on screen.
+    tasks_watch: bool,
     /// What the AI tab's worker was last told (`set_usage_watch`).
     usage_watch: services::usage::Watch,
     /// Show over games: the game's frames, counted while the readout shows.
@@ -751,6 +753,7 @@ impl App {
             stocks_open: false,
             today_watch: false,
             focus_watch: false,
+            tasks_watch: false,
             usage_watch: services::usage::Watch::default(),
             frames: None,
             game_pid: None,
@@ -2027,6 +2030,7 @@ impl App {
             health: self.st.health_on(),
             focus: self.focus_watch,
             notices: self.st.settings.atrio_notices && !crate::state::upstream_features(),
+            tasks: self.tasks_watch,
         }
     }
 
@@ -2045,6 +2049,15 @@ impl App {
             if !on {
                 self.st.oyenza.live.remote = None;
             }
+            self.tell_oyenza_activity();
+        }
+    }
+
+    /// The Tasks page with Atrio's tasks came on screen or went: the worker
+    /// asks for them only meanwhile.
+    fn set_tasks_watch(&mut self, on: bool) {
+        if on != self.tasks_watch {
+            self.tasks_watch = on;
             self.tell_oyenza_activity();
         }
     }
@@ -2190,6 +2203,41 @@ impl App {
             // Asked before the switch went off: they stay out.
             OyenzaEvent::Notices(items) if self.st.settings.atrio_notices => self.atrio_notice(&items),
             OyenzaEvent::Notices(_) => {}
+            OyenzaEvent::Tasks(list) => {
+                self.st.oyenza.tasks.set(list);
+                self.st.oyenza.tasks_state = crate::state::AgendaState::Ready;
+            }
+            OyenzaEvent::TasksUnavailable => self.st.oyenza.tasks_state = crate::state::AgendaState::Unavailable,
+            // The list stays as it was; the page says it couldn't update.
+            OyenzaEvent::TasksFailed => self.st.oyenza.tasks_state = crate::state::AgendaState::Failed,
+            OyenzaEvent::TaskSaved(id) => self.st.oyenza.tasks.saved(&id),
+            OyenzaEvent::TaskSaveFailed(id) => {
+                self.st.oyenza.tasks.save_failed(&id);
+                pages::tasks::flash(&mut self.st, "No llegó a Atrio, vuelve a marcarla", true);
+            }
+            OyenzaEvent::TaskAdded { local, task } => self.st.oyenza.tasks.added(local, task),
+            OyenzaEvent::TaskAddFailed(local) => {
+                if let Some(title) = self.st.oyenza.tasks.add_failed(local) {
+                    // Nothing typed is lost: it goes back in the field when that is free.
+                    if self.st.ui.task_input.trim().is_empty() && !self.st.ui.task_note {
+                        self.st.ui.task_input = title;
+                    }
+                    pages::tasks::flash(&mut self.st, "No se agregó en Atrio, vuelve a intentar", true);
+                }
+            }
+            OyenzaEvent::AtrioNoteSaved(id) => {
+                self.st.oyenza.note_saving = false;
+                self.st.oyenza.last_note = id;
+                pages::tasks::flash(&mut self.st, "Nota guardada en Atrio", false);
+            }
+            OyenzaEvent::AtrioNoteFailed(text) => {
+                self.st.oyenza.note_saving = false;
+                if self.st.ui.task_input.trim().is_empty() {
+                    self.st.ui.task_input = text;
+                    self.st.ui.task_note = true;
+                }
+                pages::tasks::flash(&mut self.st, "La nota no llegó a Atrio, vuelve a intentar", true);
+            }
             // Steps asked for before Health was switched off stay out.
             OyenzaEvent::Health(next) if self.st.health_on() => {
                 if let Some(steps) = self.st.take_health(next) {
@@ -2314,7 +2362,7 @@ impl App {
             "notas" => Icon::Notes,
             "agenda" => Icon::Calendar,
             "bandeja" => Icon::Message,
-            "analitica" => Icon::Stocks,
+            "analitica" | "pulso" => Icon::Stocks,
             _ => Icon::Bell,
         };
         // Urgent ones (a failed post, a deadline) in red; the rest in Atrio's gold.
@@ -3878,6 +3926,7 @@ impl App {
         self.set_oyenza_watch(self.mode == Mode::Expanded(PageKind::Oyenza));
         self.set_today_watch(self.mode == Mode::Expanded(PageKind::Today));
         self.set_focus_watch(self.mode == Mode::Expanded(PageKind::Focus) && pages::focus::live_on(&self.st));
+        self.set_tasks_watch(self.mode == Mode::Expanded(PageKind::Tasks) && pages::tasks::atrio_on(&self.st));
         self.set_stocks_watch();
         self.set_usage_watch();
         // The Pill theme floats the island below the top edge.

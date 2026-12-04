@@ -322,6 +322,7 @@ pub enum Key {
     AiNotices,
     AiNear,
     AtrioNotices,
+    AtrioTasks,
     SettingsFile,
     DataFolder,
     ReleaseNotes,
@@ -477,15 +478,22 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
                 switch(Key::Sounds, "Sonidos", Some("Un sonido suave para temporizadores, archivos y recordatorios"), s.sounds),
                 switch(Key::Clock24, "Reloj de 24 horas", None, s.use_24h),
             ];
-            // Dynamic Atrio: Atrio's notices on the island (Atrio's own
-            // sections and No molestar still decide which ones).
-            if !crate::state::upstream_features() {
-                rows.push(switch(Key::AtrioNotices, "Avisos de Atrio", Some("Tus avisos de Atrio aparecen en la isla, según tus ajustes de notificaciones"), s.atrio_notices));
-            }
             if s.system_on() {
                 rows.push(switch(Key::SystemHistory, "Guardar historial de Sistema", Some("Las gráficas guardan el último minuto con la página cerrada"), s.system_history));
             }
-            vec![Block::Version, Block::Group(None, rows)]
+            let mut blocks = vec![Block::Version, Block::Group(None, rows)];
+            // Dynamic Atrio: what the island takes from Atrio, together (Atrio's
+            // own sections and No molestar still decide which notices show).
+            if !crate::state::upstream_features() {
+                blocks.push(Block::Group(
+                    Some("Atrio"),
+                    vec![
+                        switch(Key::AtrioNotices, "Avisos de Atrio", Some("Tus avisos de Atrio aparecen en la isla, según tus ajustes de notificaciones"), s.atrio_notices),
+                        switch(Key::AtrioTasks, "Tareas de Atrio", Some("La página Tareas muestra tus tareas de hoy en Atrio y guarda notas rápidas en Notas"), s.atrio_tasks),
+                    ],
+                ));
+            }
+            blocks
         }
         Section::Appearance => {
             let looks = status::looks(s.theme);
@@ -740,6 +748,7 @@ pub fn apply(st: &mut AppState, key: Key, act: Act) {
         Key::Clock24 => s.use_24h = !s.use_24h,
         Key::SystemHistory => s.system_history = !s.system_history,
         Key::AtrioNotices => s.atrio_notices = !s.atrio_notices,
+        Key::AtrioTasks => s.atrio_tasks = !s.atrio_tasks,
         Key::IdleLook => {
             let looks = status::looks(theme);
             match act {

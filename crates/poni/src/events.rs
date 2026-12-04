@@ -137,6 +137,23 @@ pub enum OyenzaEvent {
     FocusTakeFailed,
     /// Atrio's new notices to show (newest first).
     Notices(Vec<poni_core::isla_notices::Item>),
+    /// Atrio's tasks (asked while the Tasks page is open).
+    Tasks(Vec<poni_core::isla_tasks::AtrioTask>),
+    /// Atrio has no tasks for this key (a server from before, or no permission).
+    TasksUnavailable,
+    /// The tasks couldn't be read just now.
+    TasksFailed,
+    /// Atrio saved a tick (the task's id).
+    TaskSaved(String),
+    /// A tick didn't reach Atrio.
+    TaskSaveFailed(String),
+    /// Atrio has the task typed on the island (its row's local id).
+    TaskAdded { local: u64, task: poni_core::isla_tasks::AtrioTask },
+    TaskAddFailed(u64),
+    /// The quick note is in Atrio's Notas (its id, when the answer said).
+    AtrioNoteSaved(Option<String>),
+    /// The quick note didn't reach Atrio; the island puts its text back.
+    AtrioNoteFailed(String),
     /// Signed out: from the tray, or by the server (disconnected in oyenza.app).
     Disconnected { by_server: bool },
 }

@@ -11,13 +11,23 @@
 //! a moment), so the next row never slides under the cursor. New rows fade
 //! in and the checkbox pops. All of it is event-driven: nothing animates
 //! while idle.
+//!
+//! Dynamic Atrio: signed in, with "Tareas de Atrio" on (Settings > General),
+//! the page shows Atrio's tasks for today instead (`poni_core::isla_tasks`):
+//! late ones and today's with their time on the right, then the ones without
+//! a day, then the ones done today. A tick goes to Atrio at once, a task typed
+//! here is for today, and the footer's Nota turns the field into a quick note
+//! for Atrio's Notas. Nothing is deleted from the island: that stays in
+//! Atrio. The list is asked for while the page is open (`services::oyenza`).
 
+use crate::commands::{Command, OyenzaCmd};
 use crate::gfx::TextStyle;
 use crate::icons::Icon;
-use crate::state::AppState;
-use crate::ui::{wid, wid_n, PillStyle, Ui, WidgetId, PILL_SMALL};
+use crate::state::{AgendaState, AppState, OyenzaLink};
+use crate::ui::{wid, wid_n, PillStyle, Ui, WidgetId, PILL_GAP, PILL_SMALL};
 use poni_core::geom::{palette, Color, Point, Rect};
-use poni_core::todo::{Task, MAX_TASKS, MAX_TASK_LEN};
+use poni_core::isla_tasks::{self, Tone};
+use poni_core::todo::{Task, TaskList, MAX_TASKS, MAX_TASK_LEN};
 use std::cell::Cell;
 use std::collections::HashMap;
 
@@ -49,6 +59,27 @@ const FREEZE_S: f64 = 2.0;
 const UNDO_SECS: f64 = 8.0;
 /// When the page hasn't been drawn for this long, jump to the current state.
 const STALE_S: f64 = 1.0;
+/// How long a line like "Nota guardada en Atrio" stays in the footer.
+const FLASH_S: f64 = 4.0;
+
+/// Atrio's tasks show instead of this PC's list (signed in, switch on).
+pub fn atrio_on(st: &AppState) -> bool {
+    !crate::state::upstream_features() && st.settings.atrio_tasks && matches!(st.oyenza.link, OyenzaLink::Connected { .. })
+}
+
+/// A short line in the footer for a few seconds; `bad` says something went wrong.
+pub fn flash(st: &mut AppState, text: &str, bad: bool) {
+    st.oyenza.tasks_flash = Some((text.to_string(), bad, st.now + FLASH_S));
+}
+
+/// The list the page shows.
+fn list(st: &AppState, atrio: bool) -> &TaskList {
+    if atrio {
+        &st.oyenza.tasks.list
+    } else {
+        &st.store.tasks
+    }
+}
 
 #[derive(Default)]
 struct ListAnim {
@@ -65,6 +96,8 @@ struct ListAnim {
     frozen: Option<(Vec<u64>, f64)>,
     /// Tasks removed by delete / "Clear done" and when, for "Undo".
     undo: Option<(Vec<Task>, f64)>,
+    /// Drawn from Atrio's list last time (the ids of the two lists differ).
+    atrio: bool,
 }
 
 thread_local! {
@@ -109,7 +142,9 @@ pub fn height(_st: &AppState) -> f32 {
 pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let now = st.now;
     let mut anim = ANIM.with(Cell::take);
-    let stale = now - anim.last_draw > STALE_S;
+    let atrio = atrio_on(st);
+    let stale = now - anim.last_draw > STALE_S || anim.atrio != atrio;
+    anim.atrio = atrio;
     if stale {
         anim.rows.clear();
         anim.appeared.clear();
@@ -125,24 +160,47 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     let dt = if stale { 0.0 } else { (now - anim.last_draw).clamp(0.0, 0.05) as f32 };
     let mut moving = false;
     let day_start = st.day_start_unix();
-    if st.store.tasks.tasks.len() >= MAX_TASKS {
-        make_room(st, day_start);
+    if atrio {
+        let today = st.day_key();
+        st.oyenza.tasks.day(&today, day_start);
+        if st.oyenza.tasks_flash.as_ref().is_some_and(|(_, _, until)| now >= *until) {
+            st.oyenza.tasks_flash = None;
+        }
+    } else {
+        // The quick note is Atrio's: without Atrio the field writes tasks.
+        st.ui.task_note = false;
+        if st.store.tasks.tasks.len() >= MAX_TASKS {
+            make_room(st, day_start);
+        }
     }
-    let full = st.store.tasks.tasks.len() >= MAX_TASKS;
+    let full = list(st, atrio).tasks.len() >= MAX_TASKS;
+    let note = atrio && st.ui.task_note;
 
     // ---- Input: the list's first row, sharing its checkbox and text columns.
     let input_r = Rect::new(area.x, area.y, area.w, INPUT_H);
-    let placeholder = if full { "La lista está llena" } else { "Agrega una tarea, Enter para guardar" };
+    let (placeholder, max_len, icon) = if note {
+        ("Nota rápida para Atrio, Enter para guardar", isla_tasks::MAX_NOTE_LEN, Icon::Notes)
+    } else if full {
+        ("La lista está llena", MAX_TASK_LEN, Icon::Plus)
+    } else if atrio {
+        ("Agrega una tarea para hoy, Enter para guardar", MAX_TASK_LEN, Icon::Plus)
+    } else {
+        ("Agrega una tarea, Enter para guardar", MAX_TASK_LEN, Icon::Plus)
+    };
     let accent = st.accent;
-    let resp = ui.text_input_row(wid("tasks.input"), input_r, &mut st.ui.task_input, placeholder, MAX_TASK_LEN, accent, Some(Icon::Plus));
+    let resp = ui.text_input_row(wid("tasks.input"), input_r, &mut st.ui.task_input, placeholder, max_len, accent, Some(icon));
     if resp.submitted {
-        submit(ui, st, &mut anim, day_start);
+        if note {
+            submit_note(ui, st);
+        } else {
+            submit(ui, st, &mut anim, day_start, atrio);
+        }
     }
 
     // ---- List.
     let view = Rect::new(area.x, area.y + LIST_TOP, area.w, LIST_H);
     let footer_r = Rect::new(area.x, area.y + HEIGHT - FOOTER_H, area.w, FOOTER_H);
-    let mut items: Vec<(u64, (bool, String))> = st.store.tasks.display_order(day_start).into_iter().map(|t| (t.id, (t.done, t.text.clone()))).collect();
+    let mut items: Vec<(u64, (bool, String))> = list(st, atrio).display_order(day_start).into_iter().map(|t| (t.id, (t.done, t.text.clone()))).collect();
     // Keep the order of the last toggle while the pointer is still over the list.
     let over_list = ui.hovered(view);
     if !anim.frozen.as_ref().is_some_and(|(_, t0)| over_list && now - t0 < FREEZE_S) {
@@ -153,12 +211,17 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
     }
 
     if items.is_empty() {
-        let hint_area = Rect::new(area.x, view.y, area.w, HEIGHT - LIST_TOP);
-        super::empty_state(ui, hint_area, Icon::ListChecks, "Nada en tu lista", "Las tareas hechas se borran al terminar el día");
+        // Atrio's footer stays (Nota, Abrir), so the hint centres above it.
+        let hint_h = if atrio { HEIGHT - LIST_TOP - FOOTER_H } else { HEIGHT - LIST_TOP };
+        let hint_area = Rect::new(area.x, view.y, area.w, hint_h);
+        let (title, hint) = if atrio { atrio_empty(st) } else { ("Nada en tu lista", "Las tareas hechas se borran al terminar el día") };
+        super::empty_state(ui, hint_area, Icon::ListChecks, title, hint);
         st.ui.task_scroll = 0.0;
         anim.scroll = 0.0;
         anim.rows.clear();
-        if anim.undo.is_some() {
+        if atrio {
+            draw_atrio_footer(ui, st, footer_r, day_start);
+        } else if anim.undo.is_some() {
             undo_pill(ui, st, &mut anim, undo_id, footer_r);
         }
     } else {
@@ -176,6 +239,9 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         let mut toggle = None;
         let mut delete = None;
         let mut rows = HashMap::with_capacity(items.len());
+        let today = st.day_key();
+        let now_hm = format!("{:02}:{:02}", st.local.hour, st.local.minute);
+        let h24 = st.settings.use_24h;
         ui.c.clip(view);
         for (i, (id, (done, text))) in items.iter().enumerate() {
             let target = i as f32 * ROW_H;
@@ -205,7 +271,8 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
             ui.c.set_alpha(prev_alpha * appear);
             // A row on the move glides between pixels; at rest it sits on whole pixels.
             let snap_was = ui.c.set_text_snap(!(scrolling || m || appear < 1.0));
-            let action = draw_row(ui, row, hit, view, *id, *done, text, pop);
+            let meta = if atrio { atrio_meta(st, *id, *done, &today, &now_hm, h24) } else { None };
+            let action = draw_row(ui, row, hit, view, *id, *done, text, pop, meta, !atrio);
             ui.c.set_text_snap(snap_was);
             ui.c.set_alpha(prev_alpha);
             match action {
@@ -224,7 +291,13 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         ui.c.unclip();
         anim.rows = rows;
 
-        if let Some(id) = toggle {
+        if let Some(id) = toggle.filter(|_| atrio) {
+            if let Some((atrio_id, done)) = st.oyenza.tasks.toggle(id, st.unix) {
+                st.cmd(Command::Oyenza(OyenzaCmd::TaskDone { id: atrio_id, done }));
+                anim.toggled = Some((id, now));
+                anim.frozen = Some((items.iter().map(|(id, _)| *id).collect(), now));
+            }
+        } else if let Some(id) = toggle {
             if st.store.tasks.toggle(id, st.unix) {
                 st.save();
                 anim.toggled = Some((id, now));
@@ -232,7 +305,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
                 anim.frozen = Some((items.iter().map(|(id, _)| *id).collect(), now));
             }
         }
-        if let Some(id) = delete {
+        if let Some(id) = delete.filter(|_| !atrio) {
             if let Some(task) = st.store.tasks.tasks.iter().find(|t| t.id == id).cloned() {
                 st.store.tasks.remove(id);
                 st.save();
@@ -242,7 +315,11 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
             }
         }
 
-        draw_footer(ui, st, footer_r, day_start, full, &mut anim, undo_id);
+        if atrio {
+            draw_atrio_footer(ui, st, footer_r, day_start);
+        } else {
+            draw_footer(ui, st, footer_r, day_start, full, &mut anim, undo_id);
+        }
     }
 
     anim.appeared.retain(|_, t0| now - *t0 < APPEAR_S);
@@ -258,20 +335,28 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
 
 /// Add the typed task. Keeps keyboard focus (rapid entry) and scrolls the new
 /// row into view. A full list keeps the text so nothing typed is lost.
-fn submit(ui: &mut Ui, st: &mut AppState, anim: &mut ListAnim, day_start: i64) {
+fn submit(ui: &mut Ui, st: &mut AppState, anim: &mut ListAnim, day_start: i64, atrio: bool) {
     if st.ui.task_input.trim().is_empty() {
         st.ui.task_input.clear();
         ui.input.caret = 0;
         return;
     }
-    let Some(id) = st.store.tasks.add(&st.ui.task_input, st.unix) else { return };
+    let id = if atrio {
+        let Some(id) = st.oyenza.tasks.add(&st.ui.task_input, st.unix) else { return };
+        let title = st.ui.task_input.clone();
+        st.cmd(Command::Oyenza(OyenzaCmd::TaskAdd { local: id, title }));
+        id
+    } else {
+        let Some(id) = st.store.tasks.add(&st.ui.task_input, st.unix) else { return };
+        st.save();
+        id
+    };
     st.ui.task_input.clear();
     ui.input.caret = 0;
-    st.save();
     anim.appeared.insert(id, st.now);
     // The new row goes to its sorted place, so stop holding the old order.
     anim.frozen = None;
-    if let Some(idx) = st.store.tasks.display_order(day_start).iter().position(|t| t.id == id) {
+    if let Some(idx) = list(st, atrio).display_order(day_start).iter().position(|t| t.id == id) {
         let y = idx as f32 * ROW_H;
         if y + ROW_H > st.ui.task_scroll + LIST_H {
             st.ui.task_scroll = y + ROW_H - LIST_H;
@@ -279,6 +364,45 @@ fn submit(ui: &mut Ui, st: &mut AppState, anim: &mut ListAnim, day_start: i64) {
             st.ui.task_scroll = y;
         }
     }
+}
+
+/// Send the typed quick note to Atrio's Notas; the field clears at once and
+/// gets the text back should it not arrive (`AtrioNoteFailed`).
+fn submit_note(ui: &mut Ui, st: &mut AppState) {
+    let text = st.ui.task_input.trim().to_string();
+    st.ui.task_input.clear();
+    ui.input.caret = 0;
+    if text.is_empty() {
+        return;
+    }
+    st.oyenza.note_saving = true;
+    st.oyenza.tasks_flash = None;
+    st.cmd(Command::Oyenza(OyenzaCmd::AtrioNote(text)));
+}
+
+/// What the empty Atrio list says: still reading, not there, or all clear.
+fn atrio_empty(st: &AppState) -> (&'static str, &'static str) {
+    let t = &st.oyenza;
+    match t.tasks_state {
+        AgendaState::Unavailable => ("Tareas no está en tu Atrio", "Tu cuenta no tiene Tareas, o tu Atrio es de antes"),
+        AgendaState::Failed if !t.tasks.loaded => ("No se pudieron leer tus tareas", "Se vuelve a intentar en un minuto"),
+        AgendaState::Waiting if !t.tasks.loaded => ("Leyendo tus tareas de Atrio", "Un momento"),
+        _ => ("Nada pendiente para hoy", "Tus tareas de hoy y sin fecha en Atrio salen aquí"),
+    }
+}
+
+/// An Atrio row's right side: its time today, the day it was due when late,
+/// or that it is still on its way.
+fn atrio_meta(st: &AppState, id: u64, done: bool, today: &str, now_hm: &str, h24: bool) -> Option<(String, Color)> {
+    let row = st.oyenza.tasks.row(id)?;
+    if row.atrio.is_none() {
+        return Some(("Guardando".into(), palette::TEXT_FAINT));
+    }
+    if done {
+        return None;
+    }
+    let (label, tone) = isla_tasks::due_label(row.due_date.as_deref(), row.due_time.as_deref(), today, now_hm, h24)?;
+    Some((label, if tone == Tone::Late { palette::ORANGE } else { palette::TEXT_DIM }))
 }
 
 /// Remember removed tasks for "Undo". Removals made while "Undo" is still
@@ -339,7 +463,7 @@ enum RowAction {
 
 /// One task row. `hit` is the part of `row` inside the list viewport `view`.
 #[allow(clippy::too_many_arguments)]
-fn draw_row(ui: &mut Ui, row: Rect, hit: Rect, view: Rect, id: u64, done: bool, text: &str, pop: Option<f32>) -> RowAction {
+fn draw_row(ui: &mut Ui, row: Rect, hit: Rect, view: Rect, id: u64, done: bool, text: &str, pop: Option<f32>, meta: Option<(String, Color)>, can_delete: bool) -> RowAction {
     let mut action = RowAction::None;
     let resp = ui.button(wid_n("tasks.row", id), hit);
     if resp.pressed {
@@ -366,7 +490,19 @@ fn draw_row(ui: &mut Ui, row: Rect, hit: Rect, view: Rect, id: u64, done: bool, 
 
     // Text, struck through when done (the line sweeps in right after checking).
     let tx = row.x + TEXT_X;
-    let tw = (row.w - TEXT_X - 40.0).max(0.0);
+    // The right side: room for the hover-only delete, or the row's label.
+    let meta_style = TextStyle::footnote();
+    let meta_w = meta.as_ref().map(|(m, _)| ui.c.measure(m, &meta_style, 120.0).0.ceil());
+    let right = match meta_w {
+        Some(w) => w + 22.0,
+        None if can_delete => 40.0,
+        None => 12.0,
+    };
+    let tw = (row.w - TEXT_X - right).max(0.0);
+    if let (Some((m, color)), Some(w)) = (&meta, meta_w) {
+        let mr = Rect::new(row.right() - 12.0 - w, row.y, w, row.h);
+        ui.c.text(m, mr, &meta_style.color(*color));
+    }
     let style = TextStyle::body().color(if done { palette::TEXT_FAINT } else { palette::TEXT });
     ui.c.text(text, Rect::new(tx, row.y, tw, row.h), &style);
     if done && tw > 0.0 {
@@ -380,7 +516,7 @@ fn draw_row(ui: &mut Ui, row: Rect, hit: Rect, view: Rect, id: u64, done: bool, 
 
     // Delete, only while hovering a fully visible row.
     let del = Rect::new(row.right() - 32.0, cy - 13.0, 26.0, 26.0);
-    if resp.hovered && del.y >= view.y && del.bottom() <= view.bottom() {
+    if can_delete && resp.hovered && del.y >= view.y && del.bottom() <= view.bottom() {
         let color = if ui.hovered(del) { palette::RED } else { palette::TEXT_DIM };
         if ui.icon_button(wid_n("tasks.del", id), del, Icon::Trash, color, 14.0).clicked {
             action = RowAction::Delete;
@@ -455,7 +591,53 @@ fn draw_footer(ui: &mut Ui, st: &mut AppState, r: Rect, day_start: i64, full: bo
     } else if total > 0 && done == total {
         ("Todo listo por hoy".to_string(), palette::GREEN)
     } else {
-        (format!("{done}/{total} done today"), palette::TEXT_DIM)
+        (format!("{done}/{total} hechas hoy"), palette::TEXT_DIM)
+    };
+    ui.c.text(&text, text_r, &TextStyle::footnote().color(color));
+}
+
+/// Atrio's footer: today's ring and count (or a short line after a note or a
+/// failure), then Nota (the field writes a quick note; Tarea goes back) and
+/// Abrir (Atrio's Tareas, or Notas while writing a note).
+fn draw_atrio_footer(ui: &mut Ui, st: &mut AppState, r: Rect, day_start: i64) {
+    let (done, total) = st.oyenza.tasks.list.today_progress(day_start);
+    let cy = r.center().y;
+    let frac = if total > 0 { done as f32 / total as f32 } else { 0.0 };
+    ui.c.ring(Point::new(r.x + MARK_X, cy), 6.0, 2.2, frac, RING_TRACK, palette::GREEN);
+
+    let note = st.ui.task_note;
+    let open_w = ui.pill_width("Abrir", true, true);
+    let open_r = Rect::new(r.right() - open_w, r.y, open_w, r.h);
+    if ui.pill(wid("tasks.atrio.open"), open_r, "Abrir", Some(Icon::Open), PillStyle::Utility).clicked {
+        // Right after a note is saved, Abrir opens that note.
+        let just_saved = st.oyenza.tasks_flash.as_ref().is_some_and(|(_, bad, _)| !bad);
+        let path = if note { isla_tasks::note_path(st.oyenza.last_note.as_deref().filter(|_| just_saved)) } else { isla_tasks::TASKS_PATH.to_string() };
+        st.cmd(Command::OpenUrl(format!("{}{path}", poni_core::oyenza::ATRIO)));
+    }
+    let (label, icon) = if note { ("Tarea", Icon::ListChecks) } else { ("Nota", Icon::Notes) };
+    let mode_w = ui.pill_width(label, true, true);
+    let mode_r = Rect::new(open_r.x - PILL_GAP - mode_w, r.y, mode_w, r.h);
+    let style = if note { PillStyle::Utility } else { PillStyle::UtilityAccent(st.accent) };
+    if ui.pill(wid("tasks.atrio.mode"), mode_r, label, Some(icon), style).clicked {
+        st.ui.task_note = !note;
+        // The field is ready to write in its new role.
+        let len = st.ui.task_input.chars().count();
+        ui.focus_text(wid("tasks.input"), len);
+    }
+
+    let tx = r.x + TEXT_X;
+    let text_r = Rect::new(tx, r.y, (mode_r.x - 12.0 - tx).max(0.0), r.h);
+    let o = &st.oyenza;
+    let (text, color) = if o.note_saving {
+        ("Guardando la nota…".to_string(), palette::TEXT_DIM)
+    } else if let Some((t, bad, _)) = &o.tasks_flash {
+        (t.clone(), if *bad { palette::ORANGE } else { palette::GREEN })
+    } else if o.tasks_state == AgendaState::Failed && o.tasks.loaded {
+        ("Sin conexión con Atrio".to_string(), palette::ORANGE)
+    } else if total > 0 && done == total {
+        ("Todo listo por hoy".to_string(), palette::GREEN)
+    } else {
+        (format!("{done}/{total} hechas hoy"), palette::TEXT_DIM)
     };
     ui.c.text(&text, text_r, &TextStyle::footnote().color(color));
 }
@@ -507,15 +689,13 @@ mod tests {
 }
 
 /// When the page next changes on its own (Undo lapsing, frozen order ending).
-pub fn next_wake(_st: &AppState) -> Option<f64> {
+pub fn next_wake(st: &AppState) -> Option<f64> {
+    let flash = st.oyenza.tasks_flash.as_ref().map(|(_, _, until)| *until);
     ANIM.with(|c| {
         let a = c.take();
         let undo = a.undo.as_ref().map(|(_, t0)| t0 + UNDO_SECS);
         let frozen = a.frozen.as_ref().map(|(_, t0)| t0 + FREEZE_S);
         c.set(a);
-        match (undo, frozen) {
-            (Some(x), Some(y)) => Some(x.min(y)),
-            (x, y) => x.or(y),
-        }
+        [undo, frozen, flash].into_iter().flatten().reduce(f64::min)
     })
 }
