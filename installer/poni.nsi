@@ -13,7 +13,7 @@ Target amd64-unicode
 SetCompressor /SOLID lzma
 
 !define APPNAME "Dynamic Atrio"
-!define VERSION "0.11.0"
+!define VERSION "0.11.1"
 !define PUBLISHER "RA Studio"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DynamicAtrio"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -32,7 +32,7 @@ InstallDir "$LOCALAPPDATA\Programs\DynamicAtrio"
 InstallDirRegKey HKCU "Software\DynamicAtrio" "InstallDir"
 BrandingText "${APPNAME} ${VERSION}"
 
-VIProductVersion "0.11.0.0"
+VIProductVersion "0.11.1.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "FileDescription" "Instalador de Dynamic Atrio"

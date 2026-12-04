@@ -286,6 +286,7 @@ pub enum Key {
     Clock24,
     SystemHistory,
     IdleLook,
+    HiddenBar,
     HoverDelay,
     CloseDelay,
     Width,
@@ -523,13 +524,11 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
             let looks = status::looks(s.theme);
             let look_names = looks.iter().map(|l| idle_name(*l, s.theme)).collect();
             let shown = status::shown(s.theme, s.idle_style);
-            vec![
-                Block::Themes,
-                Block::Group(
-                    Some("Isla en reposo"),
-                    vec![item(Key::IdleLook, "En reposo", Some("Lo que muestra la isla cerrada"), Ctl::Choice(look_names, looks.iter().position(|l| *l == shown)))],
-                ),
-            ]
+            let mut rest = vec![item(Key::IdleLook, "En reposo", Some("Lo que muestra la isla cerrada"), Ctl::Choice(look_names, looks.iter().position(|l| *l == shown)))];
+            if shown == IdleStyle::Hidden {
+                rest.push(switch(Key::HiddenBar, "Barrita guía", Some("Una línea delgada arriba marca dónde está la isla oculta"), s.hidden_bar));
+            }
+            vec![Block::Themes, Block::Group(Some("Isla en reposo"), rest)]
         }
         Section::Island => {
             // The Mac's island goes where the notch is; the game readout is Windows'.
@@ -775,6 +774,7 @@ pub fn apply(st: &mut AppState, key: Key, act: Act) {
         Key::AtrioTasks => s.atrio_tasks = !s.atrio_tasks,
         Key::MaxMonitor => s.max_monitor = !s.max_monitor,
         Key::MaxAwake => s.max_awake = !s.max_awake,
+        Key::HiddenBar => s.hidden_bar = !s.hidden_bar,
         Key::MaxInstall => {
             st.cmd(Command::MaxInstall);
             return;

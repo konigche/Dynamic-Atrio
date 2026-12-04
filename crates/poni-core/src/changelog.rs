@@ -37,6 +37,11 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.11.1",
+        date: "2026-12-04",
+        changes: &[(Mejora, "Con el estilo Oculta, una barrita delgada arriba marca dónde está la isla. Se quita en Ajustes > Apariencia.")],
+    },
+    Release {
         version: "0.11.0",
         date: "2026-12-04",
         changes: &[

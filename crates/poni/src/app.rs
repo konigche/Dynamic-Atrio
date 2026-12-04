@@ -649,6 +649,11 @@ const REOPEN_S: f64 = 0.3;
 /// the change can be seen.
 const HOLD_GRACE_MS: u32 = 380;
 /// Collapsed pill growth (w, h, radius) while the pointer is on it.
+/// The hidden island's home bar (Dynamic Atrio): width and height in DIPs, and
+/// its gap from the top edge. Inside the hidden strip, so the bar is where the
+/// pointer opens the island.
+const HOME_BAR: (f32, f32) = (64.0, 3.5);
+const HOME_BAR_TOP: f32 = 1.0;
 const HOVER_LIFT: (f32, f32, f32) = (12.0, 4.0, 2.0);
 /// Step aside: an app window is at the top when its top edge is within this
 /// many DIPs of the edge the island hangs from (a maximized window overhangs
@@ -4332,6 +4337,14 @@ impl App {
                     } else {
                         canvas.notch(body, geom.r, SHOULDER, island_color, border);
                     }
+                }
+                // Dynamic Atrio: the hidden island's home bar, a thin line at the top
+                // edge where it waits. Light with a dark rim, so it reads on any
+                // wallpaper; drawn once, nothing moves at rest.
+                if hidden_idle && mode == Mode::Idle && self.st.settings.hidden_bar {
+                    let bar = Rect::new(body.center().x - HOME_BAR.0 / 2.0, HOME_BAR_TOP, HOME_BAR.0, HOME_BAR.1);
+                    canvas.fill_rrect(bar, HOME_BAR.1 / 2.0, Color::white(0.82));
+                    canvas.stroke_rrect(bar, HOME_BAR.1 / 2.0, Color::black(0.32), 1.0);
                 }
 
                 // Content scales about the top centre, where the island hangs

@@ -2,8 +2,8 @@
 1 24 "poni.manifest"
 
 1 VERSIONINFO
-FILEVERSION 0,11,0,0
-PRODUCTVERSION 0,11,0,0
+FILEVERSION 0,11,1,0
+PRODUCTVERSION 0,11,1,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -13,12 +13,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "RA Studio\0"
       VALUE "FileDescription", "Dynamic Atrio - la isla de Atrio para Windows\0"
-      VALUE "FileVersion", "0.11.0\0"
+      VALUE "FileVersion", "0.11.1\0"
       VALUE "InternalName", "poni\0"
       VALUE "LegalCopyright", "Copyright (C) 2026 Jatevo Labs (MIT); Dynamic Atrio (C) 2026 RA Studio\0"
       VALUE "OriginalFilename", "poni.exe\0"
       VALUE "ProductName", "Dynamic Atrio\0"
-      VALUE "ProductVersion", "0.11.0\0"
+      VALUE "ProductVersion", "0.11.1\0"
     END
   END
   BLOCK "VarFileInfo"
