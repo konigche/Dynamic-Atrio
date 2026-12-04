@@ -2098,7 +2098,7 @@ impl App {
                 // browser with the code filled in (only an Atrio page, never another link).
                 let atrio = !crate::state::upstream_features();
                 if atrio && poni_core::agenda::open_ok(&url) {
-                    shell::open(&url);
+                    shell::open_atrio(poni_core::isla_notices::app_link_for(&url), url.clone());
                 }
                 self.st.oyenza.link = OyenzaLink::Connecting { code, url, until: now + expires_in_s as f64 };
                 // Keep the code on screen while the person goes to Atrio.
