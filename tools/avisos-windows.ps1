@@ -94,15 +94,19 @@ function Register-Identity {
 }
 
 if ($Registrar) {
-    # El instalador ya dejo poni.exe en $Dir y abre la isla al terminar.
+    # El instalador ya dejo poni.exe en $Dir y abre la isla al terminar. Lo que pase queda en
+    # avisos\registro.txt, para saber por que si algo falla.
+    try { Start-Transcript -Path (Join-Path $Here "registro.txt") -Force | Out-Null } catch {}
+    $code = 0
     try {
         Register-Identity
         Say "Avisos de Windows listos para $Dir"
-        exit 0
     } catch {
         Say "No se activaron los avisos de Windows: $_"
-        exit 1
+        $code = 1
     }
+    try { Stop-Transcript | Out-Null } catch {}
+    exit $code
 }
 
 Stop-Island

@@ -138,12 +138,21 @@ if ($Previous) { Check "data kept through the upgrade" (Test-Path $marker) $mark
 $identity = Get-AppxPackage -Name "RAStudio.DynamicAtrio" -ErrorAction SilentlyContinue
 if ($walked) {
     Check "notifications identity registered" ($null -ne $identity) "$($identity.PackageFullName)"
+    if ($null -eq $identity) {
+        Write-Host "The installer's own step (avisos\registro.txt):"
+        Get-Content (Join-Path $installDir "avisos\registro.txt") -ErrorAction SilentlyContinue | Write-Host
+        # The same script by hand.
+        $why = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $installDir "avisos\avisos-windows.ps1") -Registrar $installDir 2>&1 | Out-String
+        Write-Host "avisos-windows.ps1 -Registrar by hand (exit $LASTEXITCODE):"
+        Write-Host $why
+        Get-AppxLastError -ErrorAction SilentlyContinue | Out-String | Write-Host
+    }
     Check "notifications files installed" (Test-Path (Join-Path $installDir "avisos\DynamicAtrio-avisos.msix"))
 } else {
     Write-Host "SKIP  notifications identity (installed with /S, which leaves that section out)"
 }
 $nameFile = Join-Path $env:LOCALAPPDATA "DynamicAtrio\instalador.txt"
-Check "installer leaves its name for the island" ((Get-Content $nameFile -ErrorAction SilentlyContinue) -match [regex]::Escape($fakeSignIn)) $nameFile
+Check "installer leaves its name for the island" ([bool]((Get-Content -Raw $nameFile -ErrorAction SilentlyContinue) -match [regex]::Escape($fakeSignIn))) $nameFile
 try {
     [System.Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap().Save((Join-Path $Out "exe-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png)
 } catch { Write-Host "icon extract failed: $_" }
