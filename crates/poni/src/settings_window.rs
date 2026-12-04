@@ -324,6 +324,7 @@ pub enum Key {
     AtrioNotices,
     AtrioTasks,
     MaxMonitor,
+    MaxAwake,
     MaxInstall,
     SettingsFile,
     DataFolder,
@@ -475,6 +476,9 @@ fn offset_text(ms: i32) -> String {
 fn max_rows(st: &AppState) -> Vec<Item> {
     let s = &st.settings;
     let mut rows = vec![switch(Key::MaxMonitor, "Monitor de 3ds Max", Some("Renders en vivo en la isla y en Atrio, aviso si uno se detiene, y tus horas por escena"), s.max_monitor)];
+    if s.max_monitor {
+        rows.push(switch(Key::MaxAwake, "Modo render", Some("La PC no se suspende mientras 3ds Max renderiza; la pantalla sí puede apagarse"), s.max_awake));
+    }
     let sub = match (&st.max.install_said, st.max.installed.is_empty()) {
         (Some(said), _) => said.clone(),
         (None, false) => format!("Instalado en 3ds Max {}", st.max.installed.join(", ")),
@@ -770,6 +774,7 @@ pub fn apply(st: &mut AppState, key: Key, act: Act) {
         Key::AtrioNotices => s.atrio_notices = !s.atrio_notices,
         Key::AtrioTasks => s.atrio_tasks = !s.atrio_tasks,
         Key::MaxMonitor => s.max_monitor = !s.max_monitor,
+        Key::MaxAwake => s.max_awake = !s.max_awake,
         Key::MaxInstall => {
             st.cmd(Command::MaxInstall);
             return;

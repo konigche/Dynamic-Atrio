@@ -311,6 +311,28 @@ impl MaxJob {
     }
 }
 
+/// Free space under this on a drive renders go to is worth a notice.
+pub const DISK_LOW_BYTES: u64 = 20 * 1024 * 1024 * 1024;
+
+/// The drive root of a Windows path ("F:\\Renders\\a.png" → "F:\\"); none for a
+/// network share or a relative path.
+pub fn drive_root(path: &str) -> Option<String> {
+    let b = path.trim().as_bytes();
+    (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':').then(|| format!("{}:\\", (b[0] as char).to_ascii_uppercase()))
+}
+
+/// "12 GB" / "850 MB".
+pub fn gb(bytes: u64) -> String {
+    let g = bytes as f64 / (1024.0 * 1024.0 * 1024.0);
+    if g >= 10.0 {
+        format!("{:.0} GB", g)
+    } else if g >= 1.0 {
+        format!("{:.1} GB", g)
+    } else {
+        format!("{:.0} MB", bytes as f64 / (1024.0 * 1024.0))
+    }
+}
+
 /// The time in 3ds Max today (all scenes).
 pub fn today_secs(days: &[WorkDay], today: &str) -> i64 {
     days.iter().find(|d| d.day == today).map_or(0, WorkDay::secs)
@@ -594,5 +616,15 @@ mod tests {
         assert_eq!(hours(200 * 60), "3 h 20");
         assert!(job_url("mx0123456789ab").is_some());
         assert!(job_url("../x").is_none());
+    }
+
+    #[test]
+    fn drives_and_sizes() {
+        assert_eq!(drive_root("f:\\Renders\\sala.png").as_deref(), Some("F:\\"));
+        assert_eq!(drive_root("\\\\nas\\renders\\a.png"), None);
+        assert_eq!(drive_root("sala.png"), None);
+        assert_eq!(gb(12 * 1024 * 1024 * 1024), "12 GB");
+        assert_eq!(gb(3 * 1024 * 1024 * 1024 / 2), "1.5 GB");
+        assert_eq!(gb(850 * 1024 * 1024), "850 MB");
     }
 }

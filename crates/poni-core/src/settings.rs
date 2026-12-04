@@ -165,6 +165,9 @@ pub struct Settings {
     /// island's script (`isla_max`). Off until the person turns it on in
     /// Settings > General.
     pub max_monitor: bool,
+    /// Dynamic Atrio: while 3ds Max renders (and the monitor is on), Windows
+    /// doesn't go to sleep; the display may still turn off. On by default.
+    pub max_awake: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -321,6 +324,7 @@ impl Default for Settings {
             atrio_notices: true,
             atrio_tasks: true,
             max_monitor: false,
+            max_awake: true,
         }
     }
 }

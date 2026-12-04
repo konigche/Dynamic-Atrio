@@ -42,6 +42,11 @@ island; Atrio pushes the same to the phone.
   while it changes and every 5 minutes otherwise, then its newest thumbnail;
   the hours at most every 5 minutes. API: Atrio's `docs/isla.md`, "3ds Max".
   Old files from before the island started are shown but not sent again.
+- Modo render (on by default, under the monitor's switch): while a job
+  renders, `SetThreadExecutionState(ES_SYSTEM_REQUIRED)` on the UI thread
+  keeps Windows from sleeping; the display may still turn off.
+- When a job starts, the output's drive and F: (if any) are checked once:
+  under 20 GB free is a notice.
 
 Cost: nothing runs while the monitor is off (the default). On, one thread
 sleeps on the folder; while a render runs, one `GetProcessTimes` a minute

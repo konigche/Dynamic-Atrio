@@ -496,6 +496,8 @@ pub struct App {
     sysmon: Option<services::sysmon::SysMon>,
     /// Dynamic Atrio: 3ds Max's folder, watched while its monitor is on.
     max: Option<services::max::MaxWatcher>,
+    /// Windows is kept awake for a render now.
+    max_awake: bool,
     /// The System page is open (its readings come each second).
     sysmon_on: bool,
     /// What the System reader was last told about nobody being there and battery saver.
@@ -761,6 +763,7 @@ impl App {
             stats_on: false,
             sysmon: None,
             max: None,
+            max_awake: false,
             sysmon_on: false,
             sysmon_rest: poni_core::sysmon::Rest::default(),
             oyenza_watch: false,
@@ -2404,6 +2407,7 @@ impl App {
             }
         } else if !on && self.max.is_some() {
             self.max = None;
+            self.sync_max_awake();
             self.st.max = crate::state::MaxState { installed: std::mem::take(&mut self.st.max.installed), ..Default::default() };
             self.request_frame();
         }
@@ -2431,6 +2435,21 @@ impl App {
                 }
             }
             MaxEvent::Said { ev, file } => self.max_notice(ev, &file),
+            MaxEvent::DiskLow { drive, free, scene } => {
+                let notice = Notice {
+                    icon: Icon::Disk,
+                    color: palette::ORANGE,
+                    title: format!("Queda poco espacio en {}", drive.trim_end_matches('\\')),
+                    title_dim: String::new(),
+                    subtitle: format!("{} libres; el render de {scene} podría no caber.", poni_core::isla_max::gb(free)),
+                    until: self.st.now + MAX_ALERT_S,
+                    action: Some(NoticeAction::OpenPage(PageKind::Render)),
+                    inline: None,
+                    reveal: None,
+                };
+                self.st.show_or_hold(notice, self.fullscreen_hidden);
+                self.st.chime();
+            }
             MaxEvent::Picture { job, frame, image } => self.st.max.picture = Some((job, frame, image)),
             MaxEvent::Work { today, days } => {
                 self.oyenza(OyenzaCmd::MaxWork { today: today.clone(), days: days.clone() });
@@ -2438,9 +2457,20 @@ impl App {
                 self.st.max.days = days;
             }
         }
+        self.sync_max_awake();
         // A render overnight while nobody looks: the next frame catches up.
         if !(self.locked || self.display_off) {
             self.request_frame();
+        }
+    }
+
+    /// Windows stays awake while a render runs, if Settings says so.
+    fn sync_max_awake(&mut self) {
+        let want = self.max.is_some() && self.st.settings.max_awake && self.st.max.live().is_some();
+        if want != self.max_awake {
+            self.max_awake = want;
+            services::max::keep_awake(want);
+            crate::pinfo!("max: {}", if want { "keeping the PC awake for a render" } else { "the PC may sleep again" });
         }
     }
 
@@ -2651,6 +2681,9 @@ impl App {
         // 3ds Max's monitor on or off: its folder is watched only while on.
         if before.max_monitor != self.st.settings.max_monitor {
             self.set_max();
+        }
+        if before.max_awake != self.st.settings.max_awake {
+            self.sync_max_awake();
         }
         // Health on or off: the Oyenza worker asks for the steps only while
         // it's on, and off forgets the ones it had.

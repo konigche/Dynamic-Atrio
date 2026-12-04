@@ -23,7 +23,7 @@ use std::time::{Instant, SystemTime};
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Storage::FileSystem::{
-    FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification, FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE,
+    GetDiskFreeSpaceExW, FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification, FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE,
 };
 use windows::Win32::System::Threading::{
     CreateEventW, GetExitCodeProcess, GetProcessTimes, OpenProcess, QueryFullProcessImageNameW, SetEvent, WaitForMultipleObjects, INFINITE, PROCESS_NAME_WIN32,
@@ -57,6 +57,8 @@ pub enum MaxEvent {
     Picture { job: String, frame: i64, image: Image },
     /// The time in 3ds Max on the PC's days, today first.
     Work { today: String, days: Vec<WorkDay> },
+    /// A drive the render writes to (or F:) is nearly full, once per job.
+    DiskLow { drive: String, free: u64, scene: String },
 }
 
 pub struct MaxWatcher {
@@ -88,6 +90,8 @@ impl Drop for MaxWatcher {
 }
 
 struct Seen {
+    /// Drives already checked for this job.
+    disk_checked: bool,
     state: String,
     health: Health,
     updated: String,
@@ -174,6 +178,7 @@ fn scan(dir: &Path, sink: &EventSink, seen: &mut HashMap<String, Seen>, first: b
         let proc = if rendering_now { Max::open(file.pid) } else { None };
         let alive = proc.is_some();
         let s = seen.entry(file.job.clone()).or_insert_with(|| Seen {
+            disk_checked: false,
             state: file.state.clone(),
             health: Health::Ok,
             updated: String::new(),
@@ -193,6 +198,16 @@ fn scan(dir: &Path, sink: &EventSink, seen: &mut HashMap<String, Seen>, first: b
         // Written again since the island first saw it: news, whatever its age.
         if !s.updated.is_empty() && s.updated != file.updated {
             s.fresh = true;
+        }
+        // A render starting (or a job seen for the first time while it renders):
+        // the drives it writes to, once.
+        if s.fresh && rendering_now && alive && !s.disk_checked {
+            s.disk_checked = true;
+            for drive in render_drives(&file.output) {
+                if let Some(free) = free_bytes(&drive).filter(|f| *f < isla_max::DISK_LOW_BYTES) {
+                    sink.send(AppEvent::Max(MaxEvent::DiskLow { drive, free, scene: file.scene_name() }));
+                }
+            }
         }
         if s.fresh {
             for ev in isla_max::events(Some((&s.state, s.health)), &file.state, health, file.done) {
@@ -240,6 +255,32 @@ fn scan_work(dir: &Path, sink: &EventSink, said: &mut String) {
     if key != *said {
         *said = key;
         sink.send(AppEvent::Max(MaxEvent::Work { today, days }));
+    }
+}
+
+/// The output's drive, and F: (where the studio keeps its work) when there is one.
+fn render_drives(output: &str) -> Vec<String> {
+    let mut out: Vec<String> = isla_max::drive_root(output).into_iter().collect();
+    if !out.iter().any(|d| d == "F:\\") && Path::new("F:\\").is_dir() {
+        out.push("F:\\".into());
+    }
+    out
+}
+
+/// Free bytes for this user on a drive root ("F:\\").
+fn free_bytes(root: &str) -> Option<u64> {
+    let mut free = 0u64;
+    unsafe { GetDiskFreeSpaceExW(&HSTRING::from(root), Some(&mut free), None, None) }.ok()?;
+    Some(free)
+}
+
+/// While 3ds Max renders: Windows doesn't sleep (the display may still turn
+/// off). Per thread: the app calls it on its UI thread, which lives as long
+/// as the island.
+pub fn keep_awake(on: bool) {
+    use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_SYSTEM_REQUIRED};
+    unsafe {
+        SetThreadExecutionState(if on { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS });
     }
 }
 

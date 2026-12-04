@@ -45,6 +45,8 @@ pub const CHANGELOG: &[Release] = &[
             (Nuevo, "Aviso cuando un render termina, parece detenido, va lento o 3ds Max se cierra; también llega al teléfono."),
             (Nuevo, "Tus horas en 3ds Max se cuentan solo mientras trabajas en el visor y pasan a Atrio por escena y proyecto."),
             (Nuevo, "Ajustes > General > 3ds Max instala el script en 3ds Max con un botón."),
+            (Nuevo, "Modo render: la PC no se suspende mientras 3ds Max renderiza."),
+            (Nuevo, "Si el disco del render o F: tiene menos de 20 GB libres al empezar, la isla te avisa."),
         ],
     },
     Release {
