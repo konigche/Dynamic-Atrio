@@ -75,8 +75,13 @@ const HOTKEY_PEEK: i32 = 1;
 const HOTKEY_SCRIPT: i32 = 2;
 /// Ctrl+Alt+H: hide the island completely, or bring it back (Dynamic Atrio).
 const HOTKEY_HIDE: i32 = 3;
+/// Ctrl+Alt+N: a quick note for Atrio's Notas, from any app (Dynamic Atrio,
+/// while the Tasks page shows Atrio's tasks).
+const HOTKEY_NOTE: i32 = 4;
 /// Atrio's notices: how long one shows on the island, and Atrio's gold (its mark).
 const ATRIO_NOTICE_S: f64 = 8.0;
+/// One with a button of its own (Hecha, Posponer...) stays longer, to reach it.
+const ATRIO_ACT_NOTICE_S: f64 = 14.0;
 const ATRIO_GOLD: Color = Color::hex(0xE9B95A);
 /// Record pressed: how long the Record page says "Opening the recorder"
 /// without word from it (a cold start of the recorder takes a few seconds).
@@ -499,6 +504,8 @@ pub struct App {
     focus_watch: bool,
     /// The Tasks page shows Atrio's tasks and is on screen.
     tasks_watch: bool,
+    /// Ctrl+Alt+N is registered (or was tried) for the quick note.
+    note_hotkey: bool,
     /// What the AI tab's worker was last told (`set_usage_watch`).
     usage_watch: services::usage::Watch,
     /// Show over games: the game's frames, counted while the readout shows.
@@ -754,6 +761,7 @@ impl App {
             today_watch: false,
             focus_watch: false,
             tasks_watch: false,
+            note_hotkey: false,
             usage_watch: services::usage::Watch::default(),
             frames: None,
             game_pid: None,
@@ -867,6 +875,7 @@ impl App {
         self.set_peek_hotkey(false);
         self.set_script_hotkey(false);
         self.set_hide_hotkey(false);
+        self.set_note_hotkey(false);
         self.glass.stop(self.hwnd, &mut self.gfx);
         if let Some(p) = self.phone.take() {
             p.stop();
@@ -1132,7 +1141,7 @@ impl App {
                     shell::open_app(&id);
                     opened = true;
                 }
-                Some(NoticeAction::OpenAtrio { url, app, ids }) => {
+                Some(NoticeAction::OpenAtrio { url, app, ids, .. }) => {
                     shell::open_atrio(app, url);
                     self.oyenza(OyenzaCmd::NoticeRead(ids));
                     opened = true;
@@ -1555,6 +1564,11 @@ impl App {
             }
             WM_HOTKEY if wp.0 == HOTKEY_HIDE as usize => {
                 self.toggle_user_hidden();
+                Some(LRESULT(0))
+            }
+            WM_HOTKEY if wp.0 == HOTKEY_NOTE as usize => {
+                self.st.now = clock::mono();
+                self.quick_note();
                 Some(LRESULT(0))
             }
             WM_HOTKEY if wp.0 == HOTKEY_SCRIPT as usize => {
@@ -2225,6 +2239,22 @@ impl App {
                     pages::tasks::flash(&mut self.st, "No se agregó en Atrio, vuelve a intentar", true);
                 }
             }
+            OyenzaEvent::NextPost(next) => self.st.oyenza.next_post = next,
+            OyenzaEvent::NoticeActFailed(text) => {
+                self.st.notify(Icon::Bell, palette::ORANGE, text, "Ábrelo en Atrio para hacerlo ahí".to_string(), 6.0, None);
+                self.request_frame();
+            }
+            OyenzaEvent::ReplySent => {
+                if let Some(r) = self.st.oyenza.reply.as_mut() {
+                    r.state = crate::state::ReplyState::Sent;
+                    r.input.clear();
+                }
+            }
+            OyenzaEvent::ReplyFailed(words) => {
+                if let Some(r) = self.st.oyenza.reply.as_mut() {
+                    r.state = crate::state::ReplyState::Failed(words);
+                }
+            }
             OyenzaEvent::AtrioNoteSaved(id) => {
                 self.st.oyenza.note_saving = false;
                 self.st.oyenza.last_note = id;
@@ -2367,10 +2397,16 @@ impl App {
         };
         // Urgent ones (a failed post, a deadline) in red; the rest in Atrio's gold.
         let color = if items.iter().any(|i| i.urgent()) { palette::RED } else { ATRIO_GOLD };
+        // One notice with something to do in place (tick, snooze, retry, answer)
+        // gets that button, and longer to reach it; the rest open Atrio.
+        let act = if items.len() == 1 { first.act() } else { None };
+        let inline = if act.is_some() { InlineAction::Atrio } else { InlineAction::Open };
+        let secs = if act.is_some() { ATRIO_ACT_NOTICE_S } else { ATRIO_NOTICE_S };
         let action = NoticeAction::OpenAtrio {
             url: poni_core::isla_notices::open_url(first.url.as_deref()),
             app: poni_core::isla_notices::app_link(first.url.as_deref()),
             ids: items.iter().map(|i| i.id.clone()).collect(),
+            act,
         };
         let notice = Notice {
             icon,
@@ -2378,9 +2414,9 @@ impl App {
             title,
             title_dim: String::new(),
             subtitle,
-            until: self.st.now + ATRIO_NOTICE_S,
+            until: self.st.now + secs,
             action: Some(action),
-            inline: Some(InlineAction::Open),
+            inline: Some(inline),
             reveal: None,
         };
         self.st.show_or_hold(notice, self.fullscreen_hidden);
@@ -3034,6 +3070,11 @@ impl App {
             if self.st.page == PageKind::Settings {
                 self.st.page = self.st.ui.before_settings.take().filter(|p| pages::tabs(&self.st).contains(p)).unwrap_or_else(|| pages::first_tab(&self.st));
             }
+            // Dynamic Atrio: the Reply page lasts one answer; the island opens on a tab next time.
+            if self.st.page == PageKind::Reply {
+                self.st.oyenza.reply = None;
+                self.st.page = pages::first_tab(&self.st);
+            }
             self.st.update.sheet = false;
             self.st.update.said = None;
             // A notice that arrived while expanded gets its full time now.
@@ -3305,6 +3346,43 @@ impl App {
         self.user_hidden = !self.user_hidden;
         pinfo!("island {} by the person", if self.user_hidden { "hidden" } else { "shown" });
         self.apply_fullscreen(clock::mono());
+        self.request_frame();
+    }
+
+    /// Ctrl+Alt+N is the island's only while the Tasks page shows Atrio's
+    /// tasks (signed in, "Tareas de Atrio" on), so it never takes the keys
+    /// from another app for nothing.
+    fn set_note_hotkey(&mut self, on: bool) {
+        if on == self.note_hotkey {
+            return;
+        }
+        unsafe {
+            if on {
+                match RegisterHotKey(self.helper, HOTKEY_NOTE, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, u32::from(b'N')) {
+                    Ok(()) => self.note_hotkey = true,
+                    Err(e) => {
+                        pwarn!("quick note: Ctrl+Alt+N is taken ({e})");
+                        // Asked once per change, not every frame.
+                        self.note_hotkey = true;
+                    }
+                }
+            } else {
+                let _ = UnregisterHotKey(self.helper, HOTKEY_NOTE);
+                self.note_hotkey = false;
+            }
+        }
+    }
+
+    /// Ctrl+Alt+N: the island opens on Tasks with its field as a quick note for
+    /// Atrio, ready to type in.
+    fn quick_note(&mut self) {
+        if !pages::tasks::atrio_on(&self.st) {
+            return;
+        }
+        self.st.page = PageKind::Tasks;
+        self.st.ui.task_note = true;
+        self.st.ui.task_focus = true;
+        self.expand();
         self.request_frame();
     }
 
@@ -3927,6 +4005,11 @@ impl App {
         self.set_today_watch(self.mode == Mode::Expanded(PageKind::Today));
         self.set_focus_watch(self.mode == Mode::Expanded(PageKind::Focus) && pages::focus::live_on(&self.st));
         self.set_tasks_watch(self.mode == Mode::Expanded(PageKind::Tasks) && pages::tasks::atrio_on(&self.st));
+        self.set_note_hotkey(pages::tasks::atrio_on(&self.st) && self.selftest.is_none());
+        // The Reply page without a comment to answer (signed out meanwhile): back to a tab.
+        if self.st.page == PageKind::Reply && self.st.oyenza.reply.is_none() {
+            self.st.page = pages::first_tab(&self.st);
+        }
         self.set_stocks_watch();
         self.set_usage_watch();
         // The Pill theme floats the island below the top edge.
@@ -4442,7 +4525,7 @@ impl App {
             match self.st.notice.take().and_then(|n| n.action) {
                 Some(NoticeAction::OpenApp(id)) => shell::open_app(&id),
                 // Atrio's notice: its page in Atrio, and it's read.
-                Some(NoticeAction::OpenAtrio { url, app, ids }) => {
+                Some(NoticeAction::OpenAtrio { url, app, ids, .. }) => {
                     shell::open_atrio(app, url);
                     self.oyenza(OyenzaCmd::NoticeRead(ids));
                 }
@@ -4469,6 +4552,21 @@ impl App {
             // Dynamic Atrio: the history lives in Settings > Acerca de.
             self.st.cmd(Command::OpenSettingsAbout);
         }
+        if a == InlineAction::Atrio {
+            // Dynamic Atrio: the notice's own action in Atrio, once.
+            let Some(n) = self.st.notice.as_ref().filter(|n| n.icon != Icon::Check) else { return };
+            let Some(NoticeAction::OpenAtrio { url, ids, act: Some(act), .. }) = n.action.clone() else { return };
+            if let poni_core::isla_notices::Act::Reply { comment } = act {
+                // Answering takes words: the island opens on its Reply page.
+                let n = self.st.notice.take().expect("checked above");
+                self.st.oyenza.reply = Some(crate::state::ReplyDraft { comment, title: n.title, text: n.subtitle, url, ids, ..Default::default() });
+                self.st.page = PageKind::Reply;
+                self.expand();
+                self.request_frame();
+                return;
+            }
+            self.oyenza(OyenzaCmd::NoticeAct { act, ids });
+        }
         let st = &mut self.st;
         // Already done: the check mark is showing.
         if st.notice.as_ref().is_none_or(|n| n.icon == Icon::Check) {
@@ -4488,7 +4586,7 @@ impl App {
         }
         match a {
             InlineAction::StartFocus => st.pomodoro.start(st.now),
-            InlineAction::ShowAmount | InlineAction::StopAdzan | InlineAction::Hide | InlineAction::WhatsNew | InlineAction::Open => {}
+            InlineAction::ShowAmount | InlineAction::StopAdzan | InlineAction::Hide | InlineAction::WhatsNew | InlineAction::Open | InlineAction::Atrio => {}
         }
         let until = st.now + INLINE_DONE_S;
         if let Some(n) = st.notice.as_mut() {

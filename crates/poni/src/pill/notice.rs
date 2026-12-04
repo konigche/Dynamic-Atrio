@@ -121,6 +121,8 @@ fn inline_done(st: &AppState, n: &Notice, a: InlineAction) -> bool {
         InlineAction::WhatsNew => n.icon == Icon::Check,
         // Hide and Open take the notice away at once.
         InlineAction::Hide | InlineAction::Open => false,
+        // Dynamic Atrio: done once clicked (the check in the notice's icon).
+        InlineAction::Atrio => n.icon == Icon::Check,
     }
 }
 

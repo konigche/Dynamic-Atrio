@@ -154,6 +154,14 @@ pub enum OyenzaEvent {
     AtrioNoteSaved(Option<String>),
     /// The quick note didn't reach Atrio; the island puts its text back.
     AtrioNoteFailed(String),
+    /// The next post going out soon, with each answer of the notices.
+    NextPost(Option<poni_core::isla_notices::NextPost>),
+    /// A notice's button didn't work in Atrio (what to say).
+    NoticeActFailed(String),
+    /// The answer to a comment is out.
+    ReplySent,
+    /// It isn't: Atrio's words, or a plain one.
+    ReplyFailed(String),
     /// Signed out: from the tray, or by the server (disconnected in oyenza.app).
     Disconnected { by_server: bool },
 }

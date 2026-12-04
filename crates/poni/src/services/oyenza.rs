@@ -456,6 +456,8 @@ impl Worker {
             OyenzaCmd::TaskDone { id, done } => self.task_done(id, done),
             OyenzaCmd::TaskAdd { local, title } => self.task_add(local, title),
             OyenzaCmd::AtrioNote(text) => self.atrio_note(text),
+            OyenzaCmd::NoticeAct { act, ids } => self.notice_act(act, ids),
+            OyenzaCmd::CommentReply { comment, text, ids } => self.comment_reply(comment, text, ids),
             OyenzaCmd::CheckPro => {
                 let now = Instant::now();
                 if self.link.is_some() && self.pro_asked.is_none_or(|t| now - t >= REFRESH_GAP) {
@@ -937,6 +939,7 @@ impl Worker {
             Ok(r) if r.status == 200 => {
                 if let Some(a) = isla_notices::parse(&r.body) {
                     self.notices_since = Some(a.now);
+                    self.send(OyenzaEvent::NextPost(a.next));
                     if !a.items.is_empty() {
                         self.send(OyenzaEvent::Notices(a.items));
                     }
@@ -958,6 +961,58 @@ impl Worker {
         match self.call(Method::Post, &isla_notices::read_url(), Some(&key), Some(&isla_notices::read_body(ids)), TIMEOUT) {
             Ok(r) if r.status == 401 => self.signed_out_by_server(),
             _ => {}
+        }
+    }
+
+    /// A notice's button: tick, snooze or retry in Atrio; read once it worked.
+    fn notice_act(&mut self, act: isla_notices::Act, ids: Vec<String>) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else {
+            self.send(OyenzaEvent::NoticeActFailed(act.failed().into()));
+            return;
+        };
+        let (put, url, body) = act.request();
+        let method = if put { Method::Put } else { Method::Post };
+        match self.call(method, &url, Some(&key), Some(&body), TIMEOUT) {
+            Ok(r) if (200..300).contains(&r.status) => self.notice_read(&ids),
+            Ok(r) if r.status == 401 => self.signed_out_by_server(),
+            Ok(r) => {
+                crate::pwarn!("atrio: notice action refused (HTTP {})", r.status);
+                let words = isla_notices::error_words(&r.body).filter(|_| r.status == 409);
+                self.send(OyenzaEvent::NoticeActFailed(words.unwrap_or_else(|| act.failed().into())));
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: notice action not sent ({e})");
+                self.send(OyenzaEvent::NoticeActFailed(act.failed().into()));
+            }
+        }
+    }
+
+    /// An answer typed on the Reply page.
+    fn comment_reply(&mut self, comment: String, text: String, ids: Vec<String>) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else {
+            self.send(OyenzaEvent::ReplyFailed("Sin conexión con Atrio".into()));
+            return;
+        };
+        // The network posts it: a slow one gets the longer budget.
+        match self.call(Method::Post, &isla_notices::reply_url(&comment), Some(&key), Some(&isla_notices::reply_body(&text)), NOTE_TIMEOUT) {
+            Ok(r) if (200..300).contains(&r.status) => {
+                self.send(OyenzaEvent::ReplySent);
+                self.notice_read(&ids);
+            }
+            Ok(r) if r.status == 401 => {
+                self.send(OyenzaEvent::ReplyFailed("Sin conexión con Atrio".into()));
+                self.signed_out_by_server();
+            }
+            Ok(r) => {
+                crate::pwarn!("atrio: reply refused (HTTP {})", r.status);
+                // Atrio's own words for a refusal (already answered, too long); a network's error stays plain.
+                let words = isla_notices::error_words(&r.body).filter(|_| r.status == 400 || r.status == 409);
+                self.send(OyenzaEvent::ReplyFailed(words.unwrap_or_else(|| "La red no aceptó la respuesta, prueba desde Atrio".into())));
+            }
+            Err(e) => {
+                crate::pwarn!("atrio: reply not sent ({e})");
+                self.send(OyenzaEvent::ReplyFailed("Sin conexión con Atrio".into()));
+            }
         }
     }
 

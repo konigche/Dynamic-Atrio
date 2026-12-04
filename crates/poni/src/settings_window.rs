@@ -489,7 +489,7 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
                     Some("Atrio"),
                     vec![
                         switch(Key::AtrioNotices, "Avisos de Atrio", Some("Tus avisos de Atrio aparecen en la isla, según tus ajustes de notificaciones"), s.atrio_notices),
-                        switch(Key::AtrioTasks, "Tareas de Atrio", Some("La página Tareas muestra tus tareas de hoy en Atrio y guarda notas rápidas en Notas"), s.atrio_tasks),
+                        switch(Key::AtrioTasks, "Tareas de Atrio", Some("La página Tareas muestra tus tareas de hoy en Atrio; Ctrl+Alt+N guarda una nota rápida en Notas"), s.atrio_tasks),
                     ],
                 ));
             }

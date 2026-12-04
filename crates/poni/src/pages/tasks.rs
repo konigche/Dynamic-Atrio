@@ -188,6 +188,11 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         ("Agrega una tarea, Enter para guardar", MAX_TASK_LEN, Icon::Plus)
     };
     let accent = st.accent;
+    // Ctrl+Alt+N: the field takes the keyboard as the page opens.
+    if std::mem::take(&mut st.ui.task_focus) {
+        let len = st.ui.task_input.chars().count();
+        ui.focus_text(wid("tasks.input"), len);
+    }
     let resp = ui.text_input_row(wid("tasks.input"), input_r, &mut st.ui.task_input, placeholder, max_len, accent, Some(icon));
     if resp.submitted {
         if note {
