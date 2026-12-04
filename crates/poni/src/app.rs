@@ -2579,7 +2579,8 @@ impl App {
             OyenzaSignIn => self.oyenza(OyenzaCmd::SignIn),
             OyenzaCancel => self.oyenza(OyenzaCmd::Cancel),
             OyenzaDisconnect => self.oyenza(OyenzaCmd::Disconnect),
-            OyenzaOpen => shell::open(if crate::state::upstream_features() { oyenza::WEB } else { oyenza::ATRIO }),
+            OyenzaOpen if crate::state::upstream_features() => shell::open(oyenza::WEB),
+            OyenzaOpen => shell::open_atrio(poni_core::isla_notices::app_link(None), oyenza::ATRIO.into()),
             // "Update to x…": the island opens on the Update sheet.
             Update => {
                 self.st.open_update();
@@ -5070,7 +5071,11 @@ impl App {
                 }
                 Command::Collapse => self.collapse(),
                 Command::Play(s) => services::sound::play(s),
-                Command::OpenUrl(u) => shell::open(&u),
+                // Dynamic Atrio: Atrio's own pages open in the installed app when there is one.
+                Command::OpenUrl(u) => match poni_core::isla_notices::app_link_for(&u).filter(|_| !crate::state::upstream_features()) {
+                    Some(app) => shell::open_atrio(Some(app), u),
+                    None => shell::open(&u),
+                },
                 Command::Update => self.update_now(),
                 Command::CheckForUpdates => self.check_for_updates(),
                 Command::InstallOnNextStart => {

@@ -54,6 +54,16 @@ pub fn app_link(path: Option<&str>) -> Option<String> {
     safe.then(|| format!("{APP_PROTOCOL}:{p}"))
 }
 
+/// An Atrio address (`https://atrio…/path`) as a link into the installed
+/// app; None for any other address.
+pub fn app_link_for(url: &str) -> Option<String> {
+    let rest = url.strip_prefix(ATRIO)?;
+    if rest.is_empty() {
+        return app_link(None);
+    }
+    rest.starts_with('/').then(|| app_link(Some(rest))).flatten()
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Item {
     pub id: String,
@@ -136,6 +146,10 @@ mod tests {
         assert_eq!(app_link(Some("/tareas?open=task_1")).as_deref(), Some("web+atrio:/tareas?open=task_1"));
         assert_eq!(app_link(Some("//evil.example")).as_deref(), Some("web+atrio:/"));
         assert_eq!(app_link(None).as_deref(), Some("web+atrio:/"));
+        assert_eq!(app_link_for("https://atrio.rastudio.com.mx/posts?open=p1").as_deref(), Some("web+atrio:/posts?open=p1"));
+        assert_eq!(app_link_for("https://atrio.rastudio.com.mx").as_deref(), Some("web+atrio:/"));
+        assert_eq!(app_link_for("https://atrio.rastudio.com.mx.evil.example/x"), None);
+        assert_eq!(app_link_for("https://calendar.google.com/x"), None);
         assert_eq!(app_link(Some("/notas/a b\"Q")), None);
         let a = parse(r#"{"now":100,"items":[{"id":"ntf_2","section":"posts","kind":"post.failed","title":"No se pudo publicar","body":"","url":"/posts","level":"urgent"},{"id":"","section":"x","title":"y"},{"id":"ntf_1","section":"disenos","title":"Comentario","body":"Casa Lomas"}]}"#).unwrap();
         assert_eq!(a.now, 100);
