@@ -37,6 +37,14 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.11.0",
+        date: "2026-12-04",
+        changes: &[
+            (Nuevo, "Un solo instalador: trae también los avisos de Windows (WhatsApp, Telegram). Windows pide permiso una vez."),
+            (Nuevo, "El instalador que descargas en Atrio, en Ajustes > Conexiones, abre la isla ya conectada a tu cuenta."),
+        ],
+    },
+    Release {
         version: "0.10.0",
         date: "2026-12-04",
         changes: &[

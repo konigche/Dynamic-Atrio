@@ -13,7 +13,7 @@ Target amd64-unicode
 SetCompressor /SOLID lzma
 
 !define APPNAME "Dynamic Atrio"
-!define VERSION "0.10.0"
+!define VERSION "0.11.0"
 !define PUBLISHER "RA Studio"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DynamicAtrio"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -32,7 +32,7 @@ InstallDir "$LOCALAPPDATA\Programs\DynamicAtrio"
 InstallDirRegKey HKCU "Software\DynamicAtrio" "InstallDir"
 BrandingText "${APPNAME} ${VERSION}"
 
-VIProductVersion "0.10.0.0"
+VIProductVersion "0.11.0.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "FileDescription" "Instalador de Dynamic Atrio"
@@ -77,7 +77,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 ${PUBLISHER}"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\poni.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir Dynamic Atrio ahora"
 !define MUI_WELCOMEPAGE_TITLE "Te damos la bienvenida a Dynamic Atrio"
-!define MUI_WELCOMEPAGE_TEXT "Dynamic Atrio pone una isla viva arriba de tu pantalla: música con letras, tu día, enfoque, archivos, tareas y más, conectada con Atrio.$\r$\n$\r$\nSe instala solo para ti y no necesita permisos de administrador."
+!define MUI_WELCOMEPAGE_TEXT "Dynamic Atrio pone una isla viva arriba de tu pantalla: música con letras, tu día, enfoque, archivos, tareas y más, conectada con Atrio.$\r$\n$\r$\nSe instala solo para ti. Windows solo pide permiso para dejarla leer tus avisos, y puedes quitar esa opción."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -108,6 +108,13 @@ Section "Dynamic Atrio" SecMain
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
   WriteRegDWORD HKCU "${UNINST_KEY}" "EstimatedSize" 7680
+  ; An installer downloaded from Atrio carries a one-time sign-in in its file name
+  ; (Atrio's docs/isla.md, "Installer already signed in"): the island reads the name
+  ; once at start and deletes it (crates/poni/src/paths.rs, installer_name_path).
+  CreateDirectory "$LOCALAPPDATA\DynamicAtrio"
+  FileOpen $0 "$LOCALAPPDATA\DynamicAtrio\instalador.txt" w
+  FileWrite $0 "$EXEFILE"
+  FileClose $0
 SectionEnd
 
 Section "Iniciar Dynamic Atrio con Windows" SecAutostart
@@ -115,11 +122,30 @@ Section "Iniciar Dynamic Atrio con Windows" SecAutostart
   WriteRegStr HKCU "${RUN_KEY}" "DynamicAtrio" '"$INSTDIR\poni.exe"'
 SectionEnd
 
+; Windows' notifications (WhatsApp, Telegram...) on the island: the signed package with
+; external location gives the installed poni.exe the identity Windows asks for
+; (docs/avisos-windows.md). Windows may ask once to trust its certificate for the PC.
+Section "Leer avisos de Windows (WhatsApp, Telegram)" SecAvisos
+  SetOutPath "$INSTDIR\avisos"
+  File "sparse/DynamicAtrio-avisos.msix"
+  File "sparse/DynamicAtrio-avisos.cer"
+  File "../tools/avisos-windows.ps1"
+  SetOutPath "$INSTDIR"
+  DetailPrint "Activando los avisos de Windows..."
+  nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\avisos\avisos-windows.ps1" -Registrar "$INSTDIR"'
+  Pop $0
+  ${If} $0 != 0
+    DetailPrint "Los avisos de Windows no se activaron. La isla funciona igual; vuelve a instalar para intentarlo otra vez."
+  ${EndIf}
+SectionEnd
+
 ; The app's own update runs this Setup silently: `/S /reopen` (crates/poni/src/services/update.rs).
 Function .onInit
   ; Silent: Start with Windows stays as the person set it (the Run value already points here).
   ${If} ${Silent}
     !insertmacro UnselectSection ${SecAutostart}
+    ; The identity stays registered for this folder through an update: no question from Windows.
+    !insertmacro UnselectSection ${SecAvisos}
   ${EndIf}
 FunctionEnd
 
@@ -138,6 +164,7 @@ FunctionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "La app Dynamic Atrio y un acceso directo en el menú Inicio."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAutostart} "Abre Dynamic Atrio al iniciar sesión. Puedes cambiarlo después desde su menú."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecAvisos} "Deja que la isla muestre los avisos de WhatsApp, Telegram y otras apps. Windows puede pedir permiso una vez."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
@@ -146,6 +173,11 @@ Section "Uninstall"
   nsExec::Exec 'powershell.exe -NoProfile -NonInteractive -Command "Get-AppxPackage RAStudio.DynamicAtrio | Remove-AppxPackage"'
   Delete "$INSTDIR\poni.exe"
   Delete "$INSTDIR\THIRD-PARTY-NOTICES.txt"
+  Delete "$INSTDIR\avisos\DynamicAtrio-avisos.msix"
+  Delete "$INSTDIR\avisos\DynamicAtrio-avisos.cer"
+  Delete "$INSTDIR\avisos\avisos-windows.ps1"
+  Delete "$INSTDIR\avisos\registro.txt"
+  RMDir "$INSTDIR\avisos"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APPNAME}.lnk"

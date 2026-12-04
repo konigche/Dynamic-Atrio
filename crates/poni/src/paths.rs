@@ -132,6 +132,13 @@ pub fn paired_phones_path() -> PathBuf {
     cache_dir().join("paired-phones.bin")
 }
 
+/// Dynamic Atrio: the installer's own file name, written by installer/poni.nsi;
+/// one downloaded from Atrio carries a one-time sign-in in it. The island
+/// reads it once and deletes it.
+pub fn installer_name_path() -> PathBuf {
+    cache_dir().join("instalador.txt")
+}
+
 /// A key signed out while Oyenza couldn't be reached, sealed, kept only to
 /// tell the server once it can.
 pub fn oyenza_revoke_path() -> PathBuf {
