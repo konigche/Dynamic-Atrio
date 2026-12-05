@@ -175,7 +175,7 @@ impl Updater {
             if in_settings {
                 st.update.said = Some(Said::UpToDate);
             } else {
-                st.notify(Icon::CheckCircle, palette::GREEN, "Dynamic Atrio está al día", format!("{VERSION} is the latest version."), ANSWER_S, None);
+                st.notify(Icon::CheckCircle, palette::GREEN, "Dynamic Atrio está al día", format!("Tienes la versión más nueva, {VERSION}."), ANSWER_S, None);
             }
             return false;
         };

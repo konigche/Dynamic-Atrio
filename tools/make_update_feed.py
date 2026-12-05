@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Write latest.json, the file every copy of Oyenza Studio reads to learn that
-a new version is out (docs/updates.md). The Website workflow publishes it as
-https://studio.oyenza.com/latest.json with every deploy.
+"""Write latest.json, the file every copy of Dynamic Atrio reads to learn that
+a new version is out (docs/updates.md). The release job attaches it to each
+release, and Atrio serves the latest one as
+https://atrio.rastudio.com.mx/api/isla/latest.json.
 
 It describes the latest GitHub release: its version and day, the first bold
-line of its notes as a headline, and the Windows installer and Mac DMG with
-their sizes and SHA-256. That description (the payload) is signed with ECDSA
+line of its notes as a headline, and the Windows installer with its size and
+SHA-256. That description (the payload) is signed with ECDSA
 P-256 over SHA-256 with the key in UPDATE_FEED_KEY. The app believes none of
 it until the signature checks out against a key in
 crates/poni-core/data/update-keys.txt, and this script refuses to sign with a
@@ -20,7 +21,7 @@ Usage:
     --check     build and print the payload only: no key, nothing signed
 
 Env: UPDATE_FEED_KEY (the private key, PEM), GH_TOKEN (optional: raises the
-API's rate limit), GITHUB_REPOSITORY (default lucacadalora/oyenza-studio).
+API's rate limit), GITHUB_REPOSITORY (default konigche/Dynamic-Atrio).
 Needs python3 (standard library only) and openssl.
 """
 
@@ -38,7 +39,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KEYS = os.path.join(ROOT, "crates", "poni-core", "data", "update-keys.txt")
-REPO = os.environ.get("GITHUB_REPOSITORY") or "lucacadalora/oyenza-studio"
+REPO = os.environ.get("GITHUB_REPOSITORY") or "konigche/Dynamic-Atrio"
 API = "https://api.github.com/repos/" + REPO
 SCHEMA = 1
 # The app shows the headline on the island, one line: keep it short.
@@ -52,7 +53,7 @@ def die(msg):
 
 def fetch(url, accept="application/vnd.github+json"):
     """GET with a few tries: GitHub's API hiccups now and then."""
-    headers = {"Accept": accept, "User-Agent": "oyenza-studio-update-feed"}
+    headers = {"Accept": accept, "User-Agent": "dynamic-atrio-update-feed"}
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token and url.startswith("https://api.github.com/"):
         headers["Authorization"] = "Bearer " + token
@@ -99,7 +100,7 @@ def release(released):
 def headline(notes, version):
     """The notes' first bold line ("**Sing along from the closed island.**")."""
     m = re.search(r"\*\*(.+?)\*\*", notes or "", re.S)
-    text = " ".join(m.group(1).split()).rstrip(".") if m else f"Oyenza Studio {version}"
+    text = " ".join(m.group(1).split()).rstrip(".") if m else f"Dynamic Atrio {version}"
     if len(text) > HEADLINE_MAX:
         text = text[: HEADLINE_MAX - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
     return text
@@ -132,9 +133,9 @@ def payload(released):
         die(f'the release "{rel["tag_name"]}" is not a version tag')
     if rel.get("draft") or rel.get("prerelease"):
         die(f"v{version} is a draft or a pre-release")
-    windows = asset(rel, f"Oyenza-Studio-Setup-{version}.exe", version)
+    windows = asset(rel, f"Dynamic-Atrio-Setup-{version}.exe", version)
     if windows is None:
-        die(f"v{version} has no Oyenza-Studio-Setup-{version}.exe")
+        die(f"v{version} has no Dynamic-Atrio-Setup-{version}.exe")
     p = {
         "schema": SCHEMA,
         "version": version,
@@ -143,12 +144,7 @@ def payload(released):
         "notes": rel["html_url"],
         "windows": windows,
     }
-    # The mac workflow adds the DMG minutes after the release is up, then
-    # starts the Website workflow again: until then the file says nothing to
-    # Macs, so they aren't sent to a download that isn't there yet.
-    mac = asset(rel, f"Oyenza-Studio-{version}-mac.dmg", version)
-    if mac is not None:
-        p["mac"] = mac
+    # Dynamic Atrio is Windows only: the file says nothing to Macs.
     return p
 
 
@@ -190,7 +186,7 @@ def der_to_raw(der):
 def sign(text):
     pem = os.environ.get("UPDATE_FEED_KEY", "")
     if "PRIVATE KEY" not in pem:
-        die("UPDATE_FEED_KEY is not set (the release environment's secret)")
+        die("UPDATE_FEED_KEY is not set (the repository's secret)")
     with tempfile.TemporaryDirectory() as tmp:
         key = os.path.join(tmp, "key.pem")
         fd = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -234,7 +230,7 @@ def main(argv):
         return
     key_id, signature = sign(text)
     feed = {
-        "about": "Oyenza Studio's update file. payload is signed (ECDSA P-256, SHA-256) with the key named by key; see docs/updates.md.",
+        "about": "Dynamic Atrio's update file. payload is signed (ECDSA P-256, SHA-256) with the key named by key; see docs/updates.md.",
         "payload": text,
         "signature": signature,
         "key": key_id,
@@ -242,9 +238,7 @@ def main(argv):
     with open(rest[0], "w", encoding="utf-8") as f:
         json.dump(feed, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    line = f"latest.json: v{p['version']} ({p['date']}), \"{p['headline']}\", Windows {p['windows']['size']} B" + (
-        f", Mac {p['mac']['size']} B" if "mac" in p else ", no Mac DMG yet"
-    ) + f", signed with key {key_id}"
+    line = f"latest.json: v{p['version']} ({p['date']}), \"{p['headline']}\", Windows {p['windows']['size']} B, signed with key {key_id}"
     print(line)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

@@ -48,9 +48,9 @@ use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CON
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// Dynamic Atrio's own feed, served by Atrio (docs/updates.md).
+const UPDATES_ON: bool = true;
 /// Not exported by windows-rs 0.58's WindowsAndMessaging module.
-/// Off until Dynamic Atrio has its own update feed (see where `updater` starts).
-const UPDATES_ON: bool = false;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 
 const TIMER_HOVER: usize = 1;
@@ -861,10 +861,8 @@ impl App {
                 self.set_hide_hotkey(true);
             }
             services::power::register_session(self.helper);
-            // Dynamic Atrio: the upstream update file names Oyenza Studio's
-            // releases, so following it would install Oyenza Studio over this
-            // copy. Updates stay off until Atrio serves Dynamic Atrio's own
-            // feed (phase 2); `UPDATES_ON` turns them back on then.
+            // Dynamic Atrio: updates come from Atrio's /api/isla/latest.json, which
+            // serves the file signed by this repository's release job.
             // Dynamic Atrio: a new version says so once, with its history in Settings.
             self.whats_new = self.selftest.is_none() && self.st.store.seen_version != crate::version::VERSION;
             if UPDATES_ON && !crate::autostart::packaged() {
