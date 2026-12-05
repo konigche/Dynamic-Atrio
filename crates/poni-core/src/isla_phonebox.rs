@@ -82,6 +82,21 @@ impl Action {
     }
 }
 
+// ---------------------------------------------------------------- Encender la PC
+
+/// Atrio's "Encender la PC" (Social-manage docs/despertador.md): once after
+/// Windows starts, the island tells Atrio the PC is on, so a turn-on from the
+/// phone shows as done. Only within this long of Windows starting (a later
+/// start of the island is not the PC turning on).
+pub const BOOT_WINDOW_S: u64 = 15 * 60;
+/// Tries while the network comes up after boot, every `BOOT_RETRY_S`.
+pub const BOOT_TRIES: u32 = 20;
+pub const BOOT_RETRY_S: u64 = 30;
+
+pub fn pc_on_url() -> String {
+    format!("{}/api/despertar/pc-encendida", crate::oyenza::ATRIO)
+}
+
 pub fn push_url(key: &str) -> String {
     format!("{AGENT}/api/push/{key}")
 }

@@ -133,3 +133,22 @@ fn send(client: &Client, method: Method, url: &str, body: Option<&str>) -> bool 
         Ok(_) | Err(_) => false,
     }
 }
+
+/// Windows started a moment ago (`isla_phonebox::BOOT_WINDOW_S`): the island
+/// starting now is the PC turning on.
+pub fn windows_just_started() -> bool {
+    let up_s = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() } / 1000;
+    up_s < poni_core::isla_phonebox::BOOT_WINDOW_S
+}
+
+/// "Bloquear al encender": with Windows signing in by itself (Autologon), the
+/// island locks the screen as soon as it starts after boot; what runs keeps
+/// running behind the lock.
+pub fn lock_after_boot() {
+    if windows_just_started() {
+        crate::pinfo!("locking the screen: Windows just started and \"Bloquear al encender\" is on");
+        if let Err(e) = unsafe { windows::Win32::System::Shutdown::LockWorkStation() } {
+            crate::pwarn!("could not lock the screen: {e}");
+        }
+    }
+}

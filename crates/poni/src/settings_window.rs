@@ -328,6 +328,7 @@ pub enum Key {
     MaxAwake,
     PhoneBox,
     PhoneBoxNotices,
+    LockAtBoot,
     MaxInstall,
     SettingsFile,
     DataFolder,
@@ -523,6 +524,10 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
                         phone.push(switch(Key::PhoneBoxNotices, "Avisos en el teléfono", Some("Los avisos de Atrio también llegan al teléfono; los del render siempre llegan"), s.phonebox_notices));
                     }
                     blocks.push(Block::Group(Some("Teléfono"), phone));
+                    blocks.push(Block::Group(
+                        Some("Encender la PC"),
+                        vec![switch(Key::LockAtBoot, "Bloquear al encender", Some("Si Windows entra solo al prenderse, la isla bloquea la pantalla al iniciar; todo sigue trabajando"), s.lock_at_boot)],
+                    ));
                 }
             }
             blocks
@@ -783,6 +788,7 @@ pub fn apply(st: &mut AppState, key: Key, act: Act) {
         Key::MaxAwake => s.max_awake = !s.max_awake,
         Key::PhoneBox => s.phonebox = !s.phonebox,
         Key::PhoneBoxNotices => s.phonebox_notices = !s.phonebox_notices,
+        Key::LockAtBoot => s.lock_at_boot = !s.lock_at_boot,
         Key::HiddenBar => s.hidden_bar = !s.hidden_bar,
         Key::MaxInstall => {
             st.cmd(Command::MaxInstall);

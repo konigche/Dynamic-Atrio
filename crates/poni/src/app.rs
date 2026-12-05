@@ -867,6 +867,10 @@ impl App {
             }
             self.set_max();
             self.set_phonebox();
+            // Signed in by itself after a turn-on from Atrio: behind the lock at once.
+            if self.st.settings.lock_at_boot && !crate::state::upstream_features() {
+                services::phonebox::lock_after_boot();
+            }
             // A frame count left running by a Poni that crashed, and whether
             // Windows lets this sign-in read frames (the System page shows it).
             services::frames::stop_stale();

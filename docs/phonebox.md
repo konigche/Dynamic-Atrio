@@ -70,3 +70,15 @@ Download: a few KB of code, no new crate. At rest: nothing new (one thread
 asleep on a channel while the switch is on). On every frame: nothing. Network:
 one local request per changed value, and Atrio's task list every 10 minutes
 while the PC is in use, only with the switch on.
+
+## Turning the PC on from Atrio
+
+Atrio's "Encender la PC" (Social-manage `docs/despertador.md`) wakes the PC through a phone at home. Two island pieces
+go with it:
+
+- **PC on:** when the island starts within 15 minutes of Windows starting (`isla_phonebox::BOOT_WINDOW_S`), the Atrio
+  worker posts `/api/despertar/pc-encendida` once, locked or not, retrying every 30 s while the network comes up (20
+  tries). Atrio then marks the turn-on as done and tells the phone.
+- **Bloquear al encender** (Settings > General > Encender la PC, off by default): for a PC that signs in by itself
+  (Microsoft's Autologon), the island calls `LockWorkStation` when it starts within that window. Everything keeps
+  running behind the lock; the PIN is only needed to use the screen.

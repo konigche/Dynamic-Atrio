@@ -248,6 +248,11 @@ struct Worker {
     next_tasks: Instant,
     tasks_asked: Option<Instant>,
     was_tasks: bool,
+    /// Dynamic Atrio: "PC on" still to tell Atrio after Windows started
+    /// (`isla_phonebox::pc_on_url`), when, and tries left.
+    boot_pending: bool,
+    next_boot: Instant,
+    boot_tries: u32,
     /// 3ds Max's jobs on their way to Atrio, and failures in a row.
     max_jobs: HashMap<String, MaxSend>,
     max_fails: u32,
@@ -340,6 +345,9 @@ fn worker_main(shared: Arc<Shared>, sink: EventSink) {
         next_tasks: now,
         tasks_asked: None,
         was_tasks: false,
+        boot_pending: crate::services::phonebox::windows_just_started(),
+        next_boot: now,
+        boot_tries: poni_core::isla_phonebox::BOOT_TRIES,
         max_jobs: HashMap::new(),
         max_fails: 0,
         max_work: None,
@@ -495,6 +503,10 @@ impl Worker {
         if self.revoke.is_some() && a.in_use {
             consider(self.next_revoke);
         }
+        // The PC just turned on: told once, locked or not (it may have woken from Atrio).
+        if self.link.is_some() && self.boot_pending {
+            consider(self.next_boot);
+        }
         // 3ds Max: only while something waits for Atrio (in use or not).
         if self.link.is_some() {
             for j in self.max_jobs.values() {
@@ -642,6 +654,9 @@ impl Worker {
         }
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();
+        }
+        if self.link.is_some() && self.boot_pending && Instant::now() >= self.next_boot {
+            self.say_pc_on();
         }
         if self.link.is_some() {
             self.send_max();
@@ -1290,6 +1305,28 @@ impl Worker {
             Err(e) => {
                 crate::pwarn!("atrio: reply not sent ({e})");
                 self.send(OyenzaEvent::ReplyFailed("Sin conexión con Atrio".into()));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Encender la PC
+
+    /// Atrio's "Encender la PC": the PC is on. Retried while the network comes
+    /// up after boot; any answer from Atrio ends it.
+    fn say_pc_on(&mut self) {
+        let Some(key) = self.link.as_ref().map(|l| l.key.clone()) else { return };
+        self.boot_tries = self.boot_tries.saturating_sub(1);
+        match self.call(Method::Post, &poni_core::isla_phonebox::pc_on_url(), Some(&key), Some("{}"), TIMEOUT) {
+            Ok(r) if r.status < 500 => {
+                self.boot_pending = false;
+                crate::pinfo!("atrio: told the PC is on (HTTP {})", r.status);
+            }
+            other => {
+                if let Err(e) = &other {
+                    crate::pwarn!("atrio: PC on not told yet ({e})");
+                }
+                self.boot_pending = self.boot_tries > 0;
+                self.next_boot = Instant::now() + Duration::from_secs(poni_core::isla_phonebox::BOOT_RETRY_S);
             }
         }
     }

@@ -44,6 +44,8 @@ pub const CHANGELOG: &[Release] = &[
             (Nuevo, "Los avisos del render y de Atrio también llegan al teléfono; los urgentes encienden su pantalla."),
             (Nuevo, "Botones del teléfono que abren Render, Tareas, una nota rápida o el Enfoque en la isla."),
             (Mejora, "Se activa en Ajustes > General > Teléfono."),
+            (Nuevo, "Encender la PC desde Atrio: al prender, la isla avisa a Atrio que la PC ya está encendida."),
+            (Nuevo, "Bloquear al encender: si Windows entra solo, la isla bloquea la pantalla al iniciar."),
         ],
     },
     Release {

@@ -178,6 +178,10 @@ pub struct Settings {
     /// Dynamic Atrio: with PhoneBox on, Atrio's notices also show on the
     /// phone (render alerts always do). On by default.
     pub phonebox_notices: bool,
+    /// Dynamic Atrio: for a PC that signs in by itself when it turns on
+    /// (Autologon, for Atrio's "Encender la PC"): the island locks the screen
+    /// as soon as it starts after Windows did. Off by default.
+    pub lock_at_boot: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -338,6 +342,7 @@ impl Default for Settings {
             hidden_bar: true,
             phonebox: false,
             phonebox_notices: true,
+            lock_at_boot: false,
         }
     }
 }
