@@ -326,6 +326,8 @@ pub enum Key {
     AtrioTasks,
     MaxMonitor,
     MaxAwake,
+    PhoneBox,
+    PhoneBoxNotices,
     MaxInstall,
     SettingsFile,
     DataFolder,
@@ -516,6 +518,11 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
                 ));
                 if cfg!(windows) {
                     blocks.push(Block::Group(Some("3ds Max"), max_rows(st)));
+                    let mut phone = vec![switch(Key::PhoneBox, "PhoneBox", Some("Tu teléfono con PhoneBox muestra renders, tareas, horas y la próxima publicación"), s.phonebox)];
+                    if s.phonebox {
+                        phone.push(switch(Key::PhoneBoxNotices, "Avisos en el teléfono", Some("Los avisos de Atrio también llegan al teléfono; los del render siempre llegan"), s.phonebox_notices));
+                    }
+                    blocks.push(Block::Group(Some("Teléfono"), phone));
                 }
             }
             blocks
@@ -774,6 +781,8 @@ pub fn apply(st: &mut AppState, key: Key, act: Act) {
         Key::AtrioTasks => s.atrio_tasks = !s.atrio_tasks,
         Key::MaxMonitor => s.max_monitor = !s.max_monitor,
         Key::MaxAwake => s.max_awake = !s.max_awake,
+        Key::PhoneBox => s.phonebox = !s.phonebox,
+        Key::PhoneBoxNotices => s.phonebox_notices = !s.phonebox_notices,
         Key::HiddenBar => s.hidden_bar = !s.hidden_bar,
         Key::MaxInstall => {
             st.cmd(Command::MaxInstall);

@@ -171,6 +171,13 @@ pub struct Settings {
     /// Dynamic Atrio: with the Hidden look, a thin bar at the top edge marks
     /// where the island waits, like a phone's home bar. On by default.
     pub hidden_bar: bool,
+    /// Dynamic Atrio: renders, tasks, hours and the next post go to PhoneBox
+    /// on this PC, for a phone used as a desk panel (`isla_phonebox`). Off
+    /// until the person turns it on in Settings > General.
+    pub phonebox: bool,
+    /// Dynamic Atrio: with PhoneBox on, Atrio's notices also show on the
+    /// phone (render alerts always do). On by default.
+    pub phonebox_notices: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -329,6 +336,8 @@ impl Default for Settings {
             max_monitor: false,
             max_awake: true,
             hidden_bar: true,
+            phonebox: false,
+            phonebox_notices: true,
         }
     }
 }

@@ -37,6 +37,16 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.12.0",
+        date: "2026-12-05",
+        changes: &[
+            (Nuevo, "PhoneBox: el teléfono de tu escritorio muestra el render, tus tareas, tus horas y la próxima publicación."),
+            (Nuevo, "Los avisos del render y de Atrio también llegan al teléfono; los urgentes encienden su pantalla."),
+            (Nuevo, "Botones del teléfono que abren Render, Tareas, una nota rápida o el Enfoque en la isla."),
+            (Mejora, "Se activa en Ajustes > General > Teléfono."),
+        ],
+    },
+    Release {
         version: "0.11.1",
         date: "2026-12-04",
         changes: &[(Mejora, "Con el estilo Oculta, una barrita delgada arriba marca dónde está la isla. Se quita en Ajustes > Apariencia.")],

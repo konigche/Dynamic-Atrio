@@ -147,6 +147,10 @@ pub struct Activity {
     pub notices: bool,
     /// Dynamic Atrio: the Tasks page shows Atrio's tasks and is on screen.
     pub tasks: bool,
+    /// Dynamic Atrio: PhoneBox is on and shows Atrio's tasks: they are asked
+    /// for every `isla_tasks::PHONEBOX_POLL_S` while the PC is in use, so the
+    /// phone's list stays current with the page closed.
+    pub phonebox: bool,
 }
 
 #[derive(Default)]
@@ -484,7 +488,7 @@ impl Worker {
             if a.notices {
                 consider(self.next_notices);
             }
-            if a.tasks {
+            if a.tasks || a.phonebox {
                 consider(self.next_tasks);
             }
         }
@@ -629,8 +633,12 @@ impl Worker {
             self.next_notices = Instant::now() + Duration::from_secs(every);
             self.get_notices();
         }
-        if self.link.is_some() && a.in_use && a.tasks && Instant::now() >= self.next_tasks {
+        if self.link.is_some() && a.in_use && (a.tasks || a.phonebox) && Instant::now() >= self.next_tasks {
             self.get_tasks();
+            // Only the phone wants them: much less often than the open page.
+            if !a.tasks {
+                self.next_tasks = self.next_tasks.max(Instant::now() + Duration::from_secs(isla_tasks::PHONEBOX_POLL_S));
+            }
         }
         if self.revoke.is_some() && a.in_use && Instant::now() >= self.next_revoke {
             self.retry_revoke();

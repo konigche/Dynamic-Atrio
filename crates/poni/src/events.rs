@@ -19,6 +19,8 @@ pub const WM_APP_EVENT: u32 = WM_APP + 1;
 pub const WM_APP_FRAME: u32 = WM_APP + 2;
 pub const WM_APP_TRAY: u32 = WM_APP + 3;
 pub const WM_APP_APPBAR: u32 = WM_APP + 4;
+/// Dynamic Atrio: a PhoneBox key asked for something (`poni.exe --accion`; wParam is `isla_phonebox::Action::code`).
+pub const WM_APP_PHONEBOX: u32 = WM_APP + 5;
 
 /// An HWND that can cross threads (only used for PostMessage).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
