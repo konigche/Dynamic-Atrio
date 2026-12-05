@@ -37,6 +37,14 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.12.0",
+        date: "2026-12-05",
+        changes: &[
+            (Nuevo, "La isla se actualiza sola: revisa Atrio cada hora, descarga la versión nueva y te pregunta cuándo instalarla."),
+            (Nuevo, "Menú de la isla > Buscar actualizaciones, para revisar en el momento."),
+        ],
+    },
+    Release {
         version: "0.11.1",
         date: "2026-12-04",
         changes: &[(Mejora, "Con el estilo Oculta, una barrita delgada arriba marca dónde está la isla. Se quita en Ajustes > Apariencia.")],
