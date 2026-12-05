@@ -18,7 +18,7 @@ concurrency:
 
 env:
   # Keep in sync with Cargo.toml's workspace version, installer/poni.nsi and installer/poni.iss.
-  PONI_VERSION: "0.12.0"
+  PONI_VERSION: "0.13.0"
 
 jobs:
   core:
@@ -734,6 +734,21 @@ jobs:
             dist/Dynamic-Atrio-Setup.exe
             dist/Dynamic-Atrio-${{ env.PONI_VERSION }}-portable.zip
           fail_on_unmatched_files: true
+      # Every copy learns about this release from latest.json, which Atrio serves
+      # from the latest release (docs/updates.md). Signed with the repository's
+      # UPDATE_FEED_KEY secret; without it the release still goes out, unannounced.
+      - name: The update file (latest.json), signed, for Atrio to serve
+        if: github.event_name == 'push'
+        env:
+          UPDATE_FEED_KEY: ${{ secrets.UPDATE_FEED_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$UPDATE_FEED_KEY" ]; then
+            echo "::warning::UPDATE_FEED_KEY isn't set: no latest.json, so copies won't hear about v$PONI_VERSION (docs/updates.md)."
+            exit 0
+          fi
+          python3 tools/make_update_feed.py dist/latest.json --released "$PONI_VERSION"
+          gh release upload "$GITHUB_REF_NAME" dist/latest.json --clobber --repo "$GITHUB_REPOSITORY"
       - name: What a tag would publish (dry run, nothing is published)
         if: github.event_name != 'push'
         run: |

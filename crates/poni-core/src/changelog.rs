@@ -37,7 +37,7 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
-        version: "0.12.0",
+        version: "0.13.0",
         date: "2026-12-05",
         changes: &[
             (Nuevo, "PhoneBox: el teléfono de tu escritorio muestra el render, tus tareas, tus horas y la próxima publicación."),
@@ -46,6 +46,14 @@ pub const CHANGELOG: &[Release] = &[
             (Mejora, "Se activa en Ajustes > General > Teléfono."),
             (Nuevo, "Encender la PC desde Atrio: al prender, la isla avisa a Atrio que la PC ya está encendida."),
             (Nuevo, "Bloquear al encender: si Windows entra solo, la isla bloquea la pantalla al iniciar."),
+        ],
+    },
+    Release {
+        version: "0.12.0",
+        date: "2026-12-05",
+        changes: &[
+            (Nuevo, "La isla se actualiza sola: revisa Atrio cada hora, descarga la versión nueva y te pregunta cuándo instalarla."),
+            (Nuevo, "Menú de la isla > Buscar actualizaciones, para revisar en el momento."),
         ],
     },
     Release {

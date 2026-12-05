@@ -1,4 +1,4 @@
-//! New versions (docs/updates.md): https://studio.oyenza.com/latest.json says
+//! New versions (docs/updates.md): Atrio's /api/isla/latest.json says
 //! which release is the latest, signed with a key from data/update-keys.txt.
 //! The app checks the signature with the system's own crypto
 //! (`services::update`); this module reads the file, refuses anything that
@@ -159,7 +159,7 @@ fn headline(text: &str, version: &str) -> String {
     let clean: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let mut line = clean.split_whitespace().collect::<Vec<_>>().join(" ");
     if line.is_empty() {
-        line = format!("Oyenza Studio {version}");
+        line = format!("Dynamic Atrio {version}");
     }
     if line.chars().count() > HEADLINE_MAX {
         line = line.chars().take(HEADLINE_MAX - 1).collect::<String>().trim_end().to_string() + "…";
@@ -284,9 +284,9 @@ mod tests {
 
     #[test]
     fn the_built_in_keys_are_trusted_and_others_are_not() {
-        let k = trusted_key("4cb3280eaea65b50").expect("signing key");
+        let k = trusted_key("14fb8d99bb7c9d9f").expect("signing key");
         assert_eq!(k[0], 4);
-        assert!(trusted_key("f835f77c60bd2b7f").is_some(), "spare key");
+        assert!(trusted_key("a34ea811bee3ee69").is_some(), "spare key");
         assert_eq!(trusted_key("0000000000000000"), None);
         assert_eq!(trusted_key(""), None);
     }
@@ -294,11 +294,11 @@ mod tests {
     #[test]
     fn the_file_reads_its_signature_and_key() {
         let sig = "A".repeat(85) + "Q==";
-        let file = format!(r#"{{"about":"…","payload":"{{}}","signature":"{sig}","key":"4cb3280eaea65b50"}}"#);
+        let file = format!(r#"{{"about":"…","payload":"{{}}","signature":"{sig}","key":"14fb8d99bb7c9d9f"}}"#);
         let s = parse_file(&file).unwrap();
         assert_eq!(s.payload, "{}");
         assert_eq!(s.signature.len(), 64);
-        assert!(parse_file(&file.replace("4cb3280eaea65b50", "deadbeefdeadbeef")).unwrap_err().contains("doesn't trust"));
+        assert!(parse_file(&file.replace("14fb8d99bb7c9d9f", "deadbeefdeadbeef")).unwrap_err().contains("doesn't trust"));
         assert!(parse_file(&file.replace(&sig, "AAAA")).is_err());
         assert!(parse_file("<html>").is_err());
     }
@@ -339,7 +339,7 @@ mod tests {
         let r = parse_payload(&payload(V, "").replace("Sing along from the closed island", &format!("{long}\\nmore"))).unwrap();
         assert!(r.headline.chars().count() <= HEADLINE_MAX && r.headline.ends_with('…') && !r.headline.contains('\n'), "{}", r.headline);
         let r = parse_payload(&payload(V, "").replace("Sing along from the closed island", "")).unwrap();
-        assert_eq!(r.headline, "Oyenza Studio 0.2.3");
+        assert_eq!(r.headline, "Dynamic Atrio 0.2.3");
     }
 
     #[test]

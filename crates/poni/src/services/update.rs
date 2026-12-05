@@ -381,22 +381,30 @@ fn verify(message: &[u8], signature: &[u8; 64], key: &[u8; 65]) -> bool {
 mod tests {
     use super::*;
 
-    /// A real file, signed with the signing key for v0.2.3.
+    /// A file signed with Dynamic Atrio's signing key (made by
+    /// tools/make_update_feed.py's signing, for a made-up v0.11.1 Setup).
     const SAMPLE: &str = include_str!("../../../poni-core/data/update-sample.json");
+    /// A real Oyenza Studio file, signed with Oyenza's key for its v0.2.3.
+    const OYENZA: &str = include_str!("../../../poni-core/data/update-sample-oyenza.json");
+
+    #[test]
+    fn a_dynamic_atrio_release_is_believed() {
+        let rel = believe(SAMPLE).unwrap();
+        assert_eq!(rel.version, "0.11.1");
+        assert!(rel.windows.unwrap().url.ends_with("/v0.11.1/Dynamic-Atrio-Setup-0.11.1.exe"));
+    }
 
     #[test]
     fn an_oyenza_studio_release_is_not_believed() {
-        // The sample is a real Oyenza Studio file with a good signature, but
-        // its notes are on Oyenza's repository, not Dynamic Atrio's: this copy
-        // never takes their release.
-        let err = believe(SAMPLE).unwrap_err();
-        assert!(err.contains("release page"), "{err}");
+        // Signed with a key this copy doesn't trust: it never takes their release.
+        let err = believe(OYENZA).unwrap_err();
+        assert!(err.contains("trust"), "{err}");
     }
 
     #[test]
     fn a_changed_file_is_not() {
         // One character of the payload, or of the signature.
-        let changed = SAMPLE.replacen("2457657", "2457658", 1);
+        let changed = SAMPLE.replacen("3660000", "3660001", 1);
         assert!(believe(&changed).unwrap_err().contains("signature"), "payload changed");
         let signed = update::parse_file(SAMPLE).unwrap();
         let mut sig = signed.signature;
@@ -404,7 +412,7 @@ mod tests {
         assert!(!verify(signed.payload.as_bytes(), &sig, &signed.key));
         assert!(verify(signed.payload.as_bytes(), &signed.signature, &signed.key));
         // The spare key didn't sign it.
-        let spare = update::trusted_key("f835f77c60bd2b7f").unwrap();
+        let spare = update::trusted_key("a34ea811bee3ee69").unwrap();
         assert!(!verify(signed.payload.as_bytes(), &signed.signature, &spare));
     }
 }
