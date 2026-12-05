@@ -23,6 +23,9 @@ use std::collections::HashMap;
 pub const POLL_S: u64 = 60;
 /// Opening the page asks again only after this.
 pub const OPEN_GAP_S: u64 = 10;
+/// With the page closed, PhoneBox's list asks this often (it only shows
+/// today's tasks; ticks made on the island show at once).
+pub const PHONEBOX_POLL_S: u64 = 10 * 60;
 /// A server without these routes (404) or without the permission (403) is
 /// asked again only after this.
 pub const UNAVAILABLE_S: u64 = 30 * 60;

@@ -4,7 +4,7 @@
 use crate::activities::{self, Mode};
 use crate::clock;
 use crate::commands::{Command, MediaCmd, NotifyCmd, OyenzaCmd, PairCmd, PhoneCmd, UsageCmd};
-use crate::events::{AppEvent, AppleMusicStatus, EventSink, OyenzaEvent, SendHwnd, WM_APP_APPBAR, WM_APP_EVENT, WM_APP_FRAME, WM_APP_TRAY};
+use crate::events::{AppEvent, AppleMusicStatus, EventSink, OyenzaEvent, SendHwnd, WM_APP_APPBAR, WM_APP_EVENT, WM_APP_FRAME, WM_APP_PHONEBOX, WM_APP_TRAY};
 use crate::gfx::{px_rect, px_union, scale_about, union_rect, Canvas, Gfx, HitMask};
 use crate::icons::Icon;
 use crate::island::{Geom, Island, SHOULDER};
@@ -36,7 +36,7 @@ use poni_core::settings::{IdleStyle, PrayerSound, Settings, Theme};
 use poni_core::settings::MonitorChoice;
 use poni_core::store::{load_json, parse_json, save_json_atomic, LoadOutcome, Store};
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use windows::core::{w, Result};
@@ -121,11 +121,26 @@ pub enum Deferred {
     Menu(POINT),
 }
 
+/// `poni.exe --accion <name>`: hands the action to the running island. 0 when
+/// it went, 1 for an unknown action, 2 when no island runs.
+fn phone_action_main(name: &str) -> i32 {
+    let Some(action) = poni_core::isla_phonebox::Action::parse(name) else { return 1 };
+    let Ok(hwnd) = (unsafe { FindWindowW(crate::window::ISLAND_CLASS, windows::core::PCWSTR::null()) }) else { return 2 };
+    match unsafe { PostMessageW(hwnd, WM_APP_PHONEBOX, WPARAM(action.code()), LPARAM(0)) } {
+        Ok(()) => 0,
+        Err(_) => 2,
+    }
+}
+
 pub fn main_entry() -> i32 {
     let args: Vec<String> = std::env::args().collect();
     // Show over games' one-time OK runs this exe elevated, just for this.
     if let Some(i) = args.iter().position(|a| a == services::frames::ALLOW_ARG) {
         return services::frames::allow_main(args.get(i + 1).map_or("", String::as_str));
+    }
+    // Dynamic Atrio: a PhoneBox key asks the running island for something, then this copy leaves.
+    if let Some(i) = args.iter().position(|a| a == poni_core::isla_phonebox::ACTION_ARG) {
+        return phone_action_main(args.get(i + 1).map_or("", String::as_str));
     }
     let selftest_dir = args.iter().position(|a| a == "--selftest").map(|i| args.get(i + 1).cloned().unwrap_or_else(|| "selftest-out".into()));
     if selftest_dir.is_some() {
@@ -299,7 +314,7 @@ fn note_missed(msg: u32, wp: WPARAM, lp: LPARAM) -> bool {
             FRAME_MISSED.with(|f| f.set(true));
             true
         }
-        WM_APP_EVENT | WM_MOUSELEAVE | WM_TIMER | WM_LBUTTONUP | WM_APP_TRAY | WM_APP_APPBAR => {
+        WM_APP_EVENT | WM_MOUSELEAVE | WM_TIMER | WM_LBUTTONUP | WM_APP_TRAY | WM_APP_APPBAR | WM_APP_PHONEBOX => {
             MISSED.with(|m| {
                 let mut v = m.borrow_mut();
                 if v.len() < 64 && !(msg != WM_TIMER && v.iter().any(|x| x.0 == msg && x.1 == wp)) {
@@ -502,6 +517,12 @@ pub struct App {
     max: Option<services::max::MaxWatcher>,
     /// Windows is kept awake for a render now.
     max_awake: bool,
+    /// Dynamic Atrio: PhoneBox's agent gets the island's values, while its switch is on.
+    phonebox: Option<services::phonebox::PhoneBox>,
+    /// What PhoneBox was last sent, per key (a value goes again only when it changes).
+    pb_sent: HashMap<&'static str, String>,
+    /// Atrio's tasks as they came, for PhoneBox's list.
+    pb_tasks: Vec<poni_core::isla_tasks::AtrioTask>,
     /// The System page is open (its readings come each second).
     sysmon_on: bool,
     /// What the System reader was last told about nobody being there and battery saver.
@@ -772,6 +793,9 @@ impl App {
             sysmon: None,
             max: None,
             max_awake: false,
+            phonebox: None,
+            pb_sent: HashMap::new(),
+            pb_tasks: Vec::new(),
             sysmon_on: false,
             sysmon_rest: poni_core::sysmon::Rest::default(),
             oyenza_watch: false,
@@ -840,6 +864,11 @@ impl App {
                 self.start_sysmon();
             }
             self.set_max();
+            self.set_phonebox();
+            // Signed in by itself after a turn-on from Atrio: behind the lock at once.
+            if self.st.settings.lock_at_boot && !crate::state::upstream_features() {
+                services::phonebox::lock_after_boot();
+            }
             // A frame count left running by a Poni that crashed, and whether
             // Windows lets this sign-in read frames (the System page shows it).
             services::frames::stop_stale();
@@ -1194,6 +1223,10 @@ impl App {
                 let tick = self.clock.tick();
                 self.frame(deferred, Some(tick));
                 self.clock.frame_handled();
+                Some(LRESULT(0))
+            }
+            WM_APP_PHONEBOX => {
+                self.phone_action(wp.0);
                 Some(LRESULT(0))
             }
             WM_APP_EVENT => {
@@ -2062,6 +2095,7 @@ impl App {
             focus: self.focus_watch,
             notices: self.st.settings.atrio_notices && !crate::state::upstream_features(),
             tasks: self.tasks_watch,
+            phonebox: self.phonebox.is_some() && self.st.settings.atrio_tasks,
         }
     }
 
@@ -2235,6 +2269,9 @@ impl App {
             OyenzaEvent::Notices(items) if self.st.settings.atrio_notices => self.atrio_notice(&items),
             OyenzaEvent::Notices(_) => {}
             OyenzaEvent::Tasks(list) => {
+                if self.phonebox.is_some() {
+                    self.pb_tasks = list.clone();
+                }
                 self.st.oyenza.tasks.set(list);
                 self.st.oyenza.tasks_state = crate::state::AgendaState::Ready;
             }
@@ -2419,6 +2456,105 @@ impl App {
         }
     }
 
+    /// Dynamic Atrio: PhoneBox's thread runs only while its switch is on. Off
+    /// empties the keys the island filled, so the phone shows nothing stale.
+    fn set_phonebox(&mut self) {
+        let on = self.st.settings.phonebox && !crate::state::upstream_features() && self.services.is_some();
+        if on && self.phonebox.is_none() {
+            match services::phonebox::PhoneBox::start() {
+                Ok(p) => {
+                    self.phonebox = Some(p);
+                    self.pb_sent.clear();
+                    self.phonebox_sync();
+                }
+                Err(e) => crate::pwarn!("phonebox: {e}"),
+            }
+        } else if !on {
+            if let Some(p) = self.phonebox.take() {
+                for key in poni_core::isla_phonebox::KEYS {
+                    p.clear(key);
+                }
+            }
+            self.pb_sent.clear();
+            self.pb_tasks.clear();
+        }
+    }
+
+    /// Hand PhoneBox the values that changed since the last time.
+    fn phonebox_sync(&mut self) {
+        use poni_core::isla_phonebox as pb;
+        let Some(p) = self.phonebox.as_ref() else { return };
+        let st = &self.st;
+        let now = crate::clock::unix_now();
+        // Per key: the value and its time to live, or None to empty the key.
+        type Value = Option<(String, Option<u64>)>;
+        let mut values: Vec<(&'static str, Value)> = Vec::new();
+        if st.max_on() {
+            values.push((pb::KEY_RENDER, Some((pb::render(&st.max.jobs, now).to_string(), None))));
+            values.push((pb::KEY_RENDERING, Some((pb::rendering(&st.max.jobs).to_string(), None))));
+            values.push((pb::KEY_HOURS, Some((pb::hours(&st.max.days, &st.max.today).to_string(), None))));
+        }
+        if st.settings.atrio_tasks && !self.pb_tasks.is_empty() {
+            let today = st.day_key();
+            let now_hm = format!("{:02}:{:02}", st.local.hour, st.local.minute);
+            let body = pb::tasks(&self.pb_tasks, &today, st.day_start_unix() * 1000, &now_hm, st.settings.use_24h);
+            values.push((pb::KEY_TASKS, Some((body.to_string(), None))));
+        }
+        let offset = pb::offset_s(&st.local, st.unix);
+        let post = pb::post(st.oyenza.next_post.as_ref(), st.unix, offset, &st.local, st.settings.use_24h);
+        values.push((pb::KEY_POST, post.map(|(v, ttl)| (v.to_string(), Some(ttl)))));
+        for (key, value) in values {
+            match value {
+                Some((body, ttl)) => {
+                    if self.pb_sent.get(key) != Some(&body) {
+                        p.push(key, body.clone(), ttl);
+                        self.pb_sent.insert(key, body);
+                    }
+                }
+                None => {
+                    if self.pb_sent.remove(key).is_some() {
+                        p.clear(key);
+                    }
+                }
+            }
+        }
+    }
+
+    /// A notice on the phone, when PhoneBox is on.
+    fn phonebox_notify(&self, title: &str, text: &str, level: Option<&str>, urgent: bool) {
+        if let Some(p) = self.phonebox.as_ref() {
+            p.notify(poni_core::isla_phonebox::notice(title, text, level, urgent).to_string());
+        }
+    }
+
+    /// What a PhoneBox key on the phone asked for (`poni.exe --accion`).
+    fn phone_action(&mut self, code: usize) {
+        use poni_core::isla_phonebox::Action;
+        let Some(action) = Action::from_code(code) else { return };
+        crate::pinfo!("phonebox: the phone asked for {}", action.name());
+        self.st.now = clock::mono();
+        match action {
+            Action::Render if self.st.max_on() => {
+                self.st.page = PageKind::Render;
+                self.expand();
+            }
+            Action::Render => {}
+            Action::Tasks => {
+                self.st.page = PageKind::Tasks;
+                self.expand();
+            }
+            Action::Note => self.quick_note(),
+            Action::Focus => {
+                self.st.page = PageKind::Focus;
+                if !self.st.pomodoro.is_active() {
+                    self.st.pomodoro.start(self.st.now);
+                }
+                self.expand();
+            }
+        }
+        self.request_frame();
+    }
+
     /// A Shelf file on its way to the Biblioteca: the tile follows it, and the
     /// end is a notice (done opens Atrio's Biblioteca).
     fn on_upload(&mut self, ev: services::upload::UploadEvent) {
@@ -2496,6 +2632,12 @@ impl App {
             }
             MaxEvent::Said { ev, file } => self.max_notice(ev, &file),
             MaxEvent::DiskLow { drive, free, scene } => {
+                self.phonebox_notify(
+                    &format!("Queda poco espacio en {}", drive.trim_end_matches('\\')),
+                    &format!("{} libres; el render de {scene} podría no caber.", poni_core::isla_max::gb(free)),
+                    Some("warn"),
+                    false,
+                );
                 let notice = Notice {
                     icon: Icon::Disk,
                     color: palette::ORANGE,
@@ -2538,6 +2680,8 @@ impl App {
     fn max_notice(&mut self, ev: poni_core::isla_max::Event, file: &poni_core::isla_max::RenderFile) {
         use poni_core::isla_max::Event;
         let (title, subtitle) = poni_core::isla_max::event_words(ev, file, crate::clock::unix_now());
+        let level = poni_core::isla_phonebox::render_level(ev);
+        self.phonebox_notify(&title, &subtitle, Some(level), level == "error");
         let color = match ev {
             Event::Done => palette::GREEN,
             Event::Slow => palette::ORANGE,
@@ -2584,6 +2728,10 @@ impl App {
 
     fn atrio_notice(&mut self, items: &[poni_core::isla_notices::Item]) {
         let Some((title, subtitle)) = poni_core::isla_notices::say(items) else { return };
+        if self.st.settings.phonebox_notices {
+            let urgent = items.iter().any(|i| i.urgent());
+            self.phonebox_notify(&title, &subtitle, urgent.then_some("error"), urgent);
+        }
         let first = &items[0];
         let icon = match first.section.as_str() {
             "tareas" => Icon::ListChecks,
@@ -2744,6 +2892,11 @@ impl App {
         }
         if before.max_awake != self.st.settings.max_awake {
             self.sync_max_awake();
+        }
+        // PhoneBox on or off: its thread runs only while on; off empties its keys.
+        if before.phonebox != self.st.settings.phonebox {
+            self.set_phonebox();
+            self.tell_oyenza_activity();
         }
         // Health on or off: the Oyenza worker asks for the steps only while
         // it's on, and off forgets the ones it had.
@@ -3099,8 +3252,14 @@ impl App {
             AppEvent::AppleMusic(status) => self.on_apple_music(status),
             AppEvent::Phone(e) => self.on_phone(e),
             AppEvent::Paired(e) => self.on_paired(e),
-            AppEvent::Oyenza(ev) => self.on_oyenza(ev),
-            AppEvent::Max(ev) => self.on_max(ev),
+            AppEvent::Oyenza(ev) => {
+                self.on_oyenza(ev);
+                self.phonebox_sync();
+            }
+            AppEvent::Max(ev) => {
+                self.on_max(ev);
+                self.phonebox_sync();
+            }
             AppEvent::Upload(ev) => self.on_upload(ev),
             AppEvent::Autostart(on) => self.st.ui.autostart = Some(on),
             AppEvent::Addon { id, status } => {

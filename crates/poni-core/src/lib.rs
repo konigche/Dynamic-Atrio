@@ -27,6 +27,7 @@ pub mod isla_notices;
 pub mod isla_tasks;
 pub mod isla_focus;
 pub mod isla_max;
+pub mod isla_phonebox;
 pub mod isla_upload;
 pub mod look;
 pub mod lrc;
