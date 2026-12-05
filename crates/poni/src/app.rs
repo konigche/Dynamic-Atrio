@@ -399,6 +399,8 @@ pub struct App {
     input: Input,
     hits: Vec<Hit>,
     hovering: bool,
+    /// The Hidden look's home bar (Dynamic Atrio, poni_core::home_bar).
+    home_bar: poni_core::home_bar::HomeBar,
     expanded: bool,
     drag_hover: bool,
     text_focus: bool,
@@ -649,11 +651,6 @@ const REOPEN_S: f64 = 0.3;
 /// the change can be seen.
 const HOLD_GRACE_MS: u32 = 380;
 /// Collapsed pill growth (w, h, radius) while the pointer is on it.
-/// The hidden island's home bar (Dynamic Atrio): width and height in DIPs, and
-/// its gap from the top edge. Inside the hidden strip, so the bar is where the
-/// pointer opens the island.
-const HOME_BAR: (f32, f32) = (64.0, 3.5);
-const HOME_BAR_TOP: f32 = 1.0;
 const HOVER_LIFT: (f32, f32, f32) = (12.0, 4.0, 2.0);
 /// Step aside: an app window is at the top when its top edge is within this
 /// many DIPs of the edge the island hangs from (a maximized window overhangs
@@ -722,6 +719,7 @@ impl App {
             input: Input::default(),
             hits: Vec::new(),
             hovering: false,
+            home_bar: poni_core::home_bar::HomeBar::new(),
             expanded: false,
             drag_hover: false,
             text_focus: false,
@@ -4224,6 +4222,10 @@ impl App {
         // The Pill theme floats the island below the top edge.
         self.island.set_floating(pill::on(self.st.settings.theme).then_some(pill::TOP_GAP));
         self.island.step(dt, now);
+        // The home bar is the hidden island: it narrows out of it, stretches
+        // under the pointer, and dims a few seconds later for OLED screens.
+        let bar_on = self.st.settings.hidden_bar && self.mode == Mode::Idle && self.rests_hidden() && !self.fullscreen_hidden;
+        self.home_bar.step(bar_on, self.hovering, now, dt);
         self.sync_room();
         self.ensure_room();
         self.sync_spot();
@@ -4337,12 +4339,11 @@ impl App {
                     }
                 }
                 // Dynamic Atrio: the hidden island's home bar, a thin line at the top
-                // edge where it waits. Light with a dark rim, so it reads on any
-                // wallpaper; drawn once, nothing moves at rest.
-                if hidden_idle && mode == Mode::Idle && self.st.settings.hidden_bar {
-                    let bar = Rect::new(body.center().x - HOME_BAR.0 / 2.0, HOME_BAR_TOP, HOME_BAR.0, HOME_BAR.1);
-                    canvas.fill_rrect(bar, HOME_BAR.1 / 2.0, Color::white(0.82));
-                    canvas.stroke_rrect(bar, HOME_BAR.1 / 2.0, Color::black(0.32), 1.0);
+                // edge where it waits (poni_core::home_bar). Light with a dark rim, so
+                // it reads on any wallpaper; still once it has dimmed.
+                if let Some(bar) = self.home_bar.drawn(body) {
+                    canvas.fill_rrect(bar.rect, bar.radius, Color::white(0.82 * bar.alpha));
+                    canvas.stroke_rrect(bar.rect, bar.radius, Color::black(0.32 * bar.alpha), 1.0);
                 }
 
                 // Content scales about the top centre, where the island hangs
@@ -4488,6 +4489,7 @@ impl App {
             || !self.st.cmds.is_empty()
             || self.outgoing.is_some()
             || self.page_anim.is_some()
+            || self.home_bar.moving()
             || self.settings_moving();
         // The display mode's rate, not the measured period: a divisor that
         // flips between 1 and 2 would be the uneven cadence it exists to avoid.
@@ -4615,6 +4617,11 @@ impl App {
         let singing = self.mode == Mode::Activity(activities::Activity::Media);
         let watched = visible && !((pill::on(self.st.settings.theme) || singing) && (self.locked || self.display_off));
         if let Some(t) = activities::next_wake(&self.mode, &self.st).filter(|_| watched) {
+            consider(t);
+        }
+        // The home bar dims once, a few seconds after it lights up; nobody
+        // sees that while away (the lock and display events ask for a frame).
+        if let Some(t) = self.home_bar.next_wake(now).filter(|_| visible && !self.locked && !self.display_off) {
             consider(t);
         }
         // Caffeine's reminder comes on its minute, the island asleep or not

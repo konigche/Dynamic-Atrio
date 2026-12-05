@@ -20,6 +20,7 @@ pub mod glass;
 pub mod hdr;
 pub mod health;
 pub mod hijri;
+pub mod home_bar;
 pub mod changelog;
 pub mod ielts;
 pub mod isla_notices;
