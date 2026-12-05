@@ -49,6 +49,14 @@ pub const CHANGELOG: &[Release] = &[
         ],
     },
     Release {
+        version: "0.12.1",
+        date: "2026-12-05",
+        changes: &[
+            (Mejora, "La barrita guía sale de la isla al ocultarse, se estira bajo el puntero y vuelve a ser la isla al abrirla."),
+            (Mejora, "La barrita se atenúa sola y cambia un poco de lugar cada vez, para cuidar las pantallas OLED."),
+        ],
+    },
+    Release {
         version: "0.12.0",
         date: "2026-12-05",
         changes: &[

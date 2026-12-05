@@ -538,7 +538,7 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
             let shown = status::shown(s.theme, s.idle_style);
             let mut rest = vec![item(Key::IdleLook, "En reposo", Some("Lo que muestra la isla cerrada"), Ctl::Choice(look_names, looks.iter().position(|l| *l == shown)))];
             if shown == IdleStyle::Hidden {
-                rest.push(switch(Key::HiddenBar, "Barrita guía", Some("Una línea delgada arriba marca dónde está la isla oculta"), s.hidden_bar));
+                rest.push(switch(Key::HiddenBar, "Barrita guía", Some("Una línea delgada marca dónde está la isla; se atenúa sola para cuidar la pantalla"), s.hidden_bar));
             }
             vec![Block::Themes, Block::Group(Some("Isla en reposo"), rest)]
         }
