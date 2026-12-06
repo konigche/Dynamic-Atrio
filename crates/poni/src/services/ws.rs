@@ -52,13 +52,19 @@ impl Socket {
     /// Open `path` on `host` with the key in the Authorization header.
     /// Blocks until the line is open or refused: on a worker thread only.
     pub fn connect(host: &str, port: u16, tls: bool, path: &str, bearer: &str, user_agent: &str) -> Result<Socket, String> {
+        Self::connect_with(host, port, tls, path, bearer, user_agent, RECEIVE_MS)
+    }
+
+    /// [`connect`](Self::connect) with its own receive timeout, for a line
+    /// that is quiet for minutes between pings (`services/pc_power.rs`).
+    pub fn connect_with(host: &str, port: u16, tls: bool, path: &str, bearer: &str, user_agent: &str, receive_ms: i32) -> Result<Socket, String> {
         unsafe {
             let session = WinHttpOpen(&HSTRING::from(user_agent), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0);
             if session.is_null() {
                 return Err(last("open"));
             }
             let mut h = Handles { session: session as usize, conn: 0, ws: 0, closed: AtomicBool::new(false) };
-            WinHttpSetTimeouts(session, CONNECT_MS, CONNECT_MS, CONNECT_MS, RECEIVE_MS).map_err(|e| e.to_string())?;
+            WinHttpSetTimeouts(session, CONNECT_MS, CONNECT_MS, CONNECT_MS, receive_ms).map_err(|e| e.to_string())?;
             let conn = WinHttpConnect(session, &HSTRING::from(host), port, 0);
             if conn.is_null() {
                 return Err(last("connect"));

@@ -151,6 +151,9 @@ pub struct Activity {
     /// for every `isla_tasks::PHONEBOX_POLL_S` while the PC is in use, so the
     /// phone's list stays current with the page closed.
     pub phonebox: bool,
+    /// Dynamic Atrio: "Apagar desde Atrio" is on: the line to Atrio
+    /// (`services::pc_power`) stays open, locked or not.
+    pub pc_power: bool,
 }
 
 #[derive(Default)]
@@ -251,6 +254,8 @@ struct Worker {
     /// Dynamic Atrio: "PC on" still to tell Atrio after Windows started
     /// (`isla_phonebox::pc_on_url`), when, and tries left.
     boot_pending: bool,
+    /// "Apagar desde Atrio": the line to Atrio, while the switch is on.
+    pc_power: Option<crate::services::pc_power::PcPower>,
     next_boot: Instant,
     boot_tries: u32,
     /// 3ds Max's jobs on their way to Atrio, and failures in a row.
@@ -346,6 +351,7 @@ fn worker_main(shared: Arc<Shared>, sink: EventSink) {
         tasks_asked: None,
         was_tasks: false,
         boot_pending: crate::services::phonebox::windows_just_started(),
+        pc_power: None,
         next_boot: now,
         boot_tries: poni_core::isla_phonebox::BOOT_TRIES,
         max_jobs: HashMap::new(),
@@ -605,6 +611,12 @@ impl Worker {
 
     fn due(&mut self, a: Activity) {
         let now = Instant::now();
+        // "Apagar desde Atrio": a line while signed in and switched on; a new
+        // sign-in gets a new line, and the switch off closes it.
+        let key = self.link.as_ref().filter(|_| a.pc_power).map(|l| l.key.clone());
+        if self.pc_power.as_ref().map(|p| p.key()) != key.as_deref() {
+            self.pc_power = key.and_then(crate::services::pc_power::PcPower::start);
+        }
         if self.pending.as_ref().is_some_and(|p| now >= p.until) {
             if !self.pending.take().is_some_and(|p| p.quiet) {
                 self.send(OyenzaEvent::ConnectFailed("expired".into()));
