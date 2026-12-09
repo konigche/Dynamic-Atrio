@@ -27,6 +27,7 @@ pub mod notes;
 pub mod notes_live;
 pub mod oyenza;
 pub mod pairdrop;
+pub mod pc_power;
 pub mod phonebox;
 pub mod phonedrop;
 pub mod power;

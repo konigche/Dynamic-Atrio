@@ -182,6 +182,10 @@ pub struct Settings {
     /// (Autologon, for Atrio's "Encender la PC"): the island locks the screen
     /// as soon as it starts after Windows did. Off by default.
     pub lock_at_boot: bool,
+    /// Dynamic Atrio: "Apagar desde Atrio": the island keeps a line open to
+    /// Atrio so Atrio knows the PC is on and can switch it off, restart or
+    /// lock it, after the person's fingerprint (`isla_power`). Off by default.
+    pub pc_power: bool,
 }
 
 /// What the AI tab shows and whether it gives heads-up notices.
@@ -343,6 +347,7 @@ impl Default for Settings {
             phonebox: false,
             phonebox_notices: true,
             lock_at_boot: false,
+            pc_power: false,
         }
     }
 }

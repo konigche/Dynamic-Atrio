@@ -37,6 +37,15 @@ use Kind::*;
 
 pub const CHANGELOG: &[Release] = &[
     Release {
+        version: "0.14.0",
+        date: "2026-12-06",
+        changes: &[
+            (Nuevo, "Apagar desde Atrio: apaga, reinicia o bloquea la PC desde tu teléfono con tu huella."),
+            (Nuevo, "Atrio sabe al momento que la PC encendió y te avisa, aunque esté bloqueada."),
+            (Mejora, "Se activa en Ajustes > General > Encender la PC."),
+        ],
+    },
+    Release {
         version: "0.13.0",
         date: "2026-12-05",
         changes: &[

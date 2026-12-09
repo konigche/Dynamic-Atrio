@@ -2096,6 +2096,7 @@ impl App {
             notices: self.st.settings.atrio_notices && !crate::state::upstream_features(),
             tasks: self.tasks_watch,
             phonebox: self.phonebox.is_some() && self.st.settings.atrio_tasks,
+            pc_power: self.st.settings.pc_power,
         }
     }
 

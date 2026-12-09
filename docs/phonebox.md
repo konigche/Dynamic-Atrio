@@ -82,3 +82,9 @@ go with it:
 - **Bloquear al encender** (Settings > General > Encender la PC, off by default): for a PC that signs in by itself
   (Microsoft's Autologon), the island calls `LockWorkStation` when it starts within that window. Everything keeps
   running behind the lock; the PIN is only needed to use the screen.
+- **Apagar desde Atrio** (Settings > General > Encender la PC, off by default; `isla_power`, `services/pc_power.rs`): the island
+  keeps one WebSocket to Atrio (`/api/despertar/pc`, with its own sign-in), locked or not, since its job is the time nobody is
+  at the PC. Atrio knows the PC is on while it is open (and tells the person after a turn-on), and sends orders down it after
+  the person's fingerprint in Atrio's "Tu PC" sheet: `off` and `restart` run Windows' `shutdown /s|/r /t 0` (programs are asked
+  to close, nothing is forced), `lock` calls `LockWorkStation`. Cost: one thread asleep on the receive and a "ping" every 50 s
+  that Atrio's runtime answers without waking anything; Atrio's 401/404 waits 30 minutes before trying again.

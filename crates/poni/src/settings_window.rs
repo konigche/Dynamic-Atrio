@@ -329,6 +329,7 @@ pub enum Key {
     PhoneBox,
     PhoneBoxNotices,
     LockAtBoot,
+    PcPower,
     MaxInstall,
     SettingsFile,
     DataFolder,
@@ -526,7 +527,10 @@ pub fn blocks(section: Section, st: &AppState) -> Vec<Block> {
                     blocks.push(Block::Group(Some("Teléfono"), phone));
                     blocks.push(Block::Group(
                         Some("Encender la PC"),
-                        vec![switch(Key::LockAtBoot, "Bloquear al encender", Some("Si Windows entra solo al prenderse, la isla bloquea la pantalla al iniciar; todo sigue trabajando"), s.lock_at_boot)],
+                        vec![
+                            switch(Key::PcPower, "Apagar desde Atrio", Some("Atrio sabe que la PC está prendida y puede apagarla, reiniciarla o bloquearla con tu huella"), s.pc_power),
+                            switch(Key::LockAtBoot, "Bloquear al encender", Some("Si Windows entra solo al prenderse, la isla bloquea la pantalla al iniciar; todo sigue trabajando"), s.lock_at_boot),
+                        ],
                     ));
                 }
             }
@@ -789,6 +793,7 @@ pub fn apply(st: &mut AppState, key: Key, act: Act) {
         Key::PhoneBox => s.phonebox = !s.phonebox,
         Key::PhoneBoxNotices => s.phonebox_notices = !s.phonebox_notices,
         Key::LockAtBoot => s.lock_at_boot = !s.lock_at_boot,
+        Key::PcPower => s.pc_power = !s.pc_power,
         Key::HiddenBar => s.hidden_bar = !s.hidden_bar,
         Key::MaxInstall => {
             st.cmd(Command::MaxInstall);
